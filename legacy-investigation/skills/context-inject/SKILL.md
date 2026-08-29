@@ -1,169 +1,180 @@
 ---
 name: context-inject
-description: Before starting a task, enumerate related existing knowledge and reports to prevent information gaps and duplicate investigation. Searches knowledge/, reports/, and agent memory for relevant context.
-argument-hint: <keyword or task description>
+description: タスク着手前に関連する knowledge/ と reports/ の既存情報を列挙し、情報欠落を防ぐ。新規調査の着手前、ドメイン整理・SPEC 作成の前、影響分析の前には必ずこのスキルで既存の調査結果・分析結果を確認してから作業を始めること。
 ---
 
-> This is a generic skill from [CLysis](https://github.com/t-hasuike/CLysis).
-> Terminology can be customized via `config/terminology.md`.
+# /context-inject — 関連コンテキスト注入スキル
 
-# /context-inject — Related Context Injection Skill
+## 概要
 
-## Overview
-
-A skill for automatically listing "existing investigation results and domain knowledge related to this task" before starting a new task.
-Lists confirmed knowledge in `knowledge/`, work-in-progress reports in `reports/`, and behavior rules in agent `memory/`, preventing information gaps and duplicate investigation.
+タスク着手前に「このタスクに関連する既存の調査結果・ドメイン知識」を自動列挙するスキル。
+knowledge/ の確定知識、reports/ の作業中レポート、memory/ の行動ルールを一覧表示し、情報欠落と重複調査を防ぐ。
 
 ---
 
-## Execution Steps
+---
 
-### Step 1: Identify Keywords
-Identify relevant keywords from the user's prompt or the current task.
+## 実行手順
 
-**Keyword examples**:
-- Domain terms: print, contract, price, delivery, cameraman, teacher, partner, etc.
-- Process names: PR1, PR2, PR3, PR4, PR5 (business processes)
-- System names: core API, EC site, partner portal, teacher dashboard, etc.
-- Feature terms: sales aggregation, incentive, face recognition, photo quality, notification, etc.
+### Step 1: キーワード特定
+ユーザーのプロンプトまたは現在のタスクから、関連キーワードを特定する。
 
-### Step 2: Search knowledge/
-Search for related files using the following command:
+**キーワード例**:
+- ドメイン用語（`DOMAIN.md` の語）
+- プロセス名: PR1, PR2, PR3, PR4, PR5（ビジネスプロセス）
+- リポジトリ名（一覧は `knowledge/system/02_structure/wormseye_repositories.md`）
+- 機能用語: 売上集計、インセンティブ、顔認識、写真品質、通知等
+
+### Step 2: knowledge/ 検索
+以下のコマンドで関連ファイルを検索:
 
 ```bash
-grep -rl "<keyword>" ./knowledge/ 2>/dev/null | head -20
+grep -rl "<キーワード>" <PROJECT_ROOT>/knowledge/ 2>/dev/null | head -20
 ```
 
-**Directory meanings**:
-- `knowledge/system/` — Project structure and schema DB (confirmed)
-- `knowledge/domain/` — Domain knowledge (confirmed)
-- `knowledge/quality/` — Quality and risk information (confirmed)
-- `knowledge/standards/` — Evaluation criteria (confirmed)
+**検索対象の意味**:
+- knowledge/system/ — プロジェクト構成・スキーマDB（確定済み）
+- knowledge/domain/ — ドメイン知識（確定済み）
+- knowledge/quality/ — 品質・リスク情報（確定済み）
+- knowledge/standards/ — 評価基準（確定済み）
+- knowledge/runbooks/ — ローカル開発手順（確定済み）
 
-### Step 3: Search reports/
-Search past investigation reports for related content. Exclude archived/:
+### Step 3: reports/ 検索
+過去の調査レポートから関連するものを検索する。2026-08-06時点、reports/ 配下に「archived」区分は存在しない（完了済み持ち越しは workspace/archive/ に格納される。CLAUDE.md §5 Q5 参照）。将来 reports/ 内に除外すべき命名規則が生じた場合は、以下のコマンドの `grep -v` パターンを実態に合わせて更新すること。
 
 ```bash
-grep -rl "<keyword>" ./reports/ 2>/dev/null | grep -v archived | head -10
+grep -rl "<キーワード>" <PROJECT_ROOT>/reports/ 2>/dev/null | head -10
 ```
 
-**Directory meaning**:
-- `reports/` — Work-in-progress reports (reference information)
+**検索対象の意味**:
+- reports/ — 作業中レポート（参考情報として参照）
 
-### Step 4: Search agent memory/
-Search for related feedback memories:
+### Step 4: memory/ 検索
+関連する feedback memory を検索:
 
 ```bash
-grep -rl "<keyword>" ~/.claude/projects/*/memory/ 2>/dev/null | head -10
+grep -rl "<キーワード>" ~/.claude/projects/<project-hash>/memory/ 2>/dev/null | head -10
+grep -rl "<キーワード>" <PROJECT_ROOT>/.claude/agent-memory/ 2>/dev/null | head -10
 ```
 
-**Directory meaning**:
-- `memory/` — Agent behavior rules and judgment criteria (cross-session learning records)
+**検索対象の意味**:
+- ~/.claude/projects/<project-hash>/memory/ — ユーザー単位の行動ルール・判断基準（セッション横断的な学習記録）
+- <PROJECT_ROOT>/.claude/agent-memory/<エージェント名>/ — 各エージェントの持続メモリ（プロジェクト scoped、ローカル限定・.gitignore対象）
 
-### Step 5: Format and Output Results
+### Step 5: 結果をフォーマットして出力
 
-Report to the Shogun (General) in the following format:
+以下の形式で報告する:
 
 ```
-## Related Context
+## 関連コンテキスト一覧
 
-### knowledge/ (Confirmed domain knowledge)
-- [filename](path) — Summary (one-line excerpt from file heading)
+### knowledge/ （確定済みドメイン知識）
+- [ファイル名](パス) — 概要（Step 2/3のgrep結果は各ファイル名のみを返すため、概要を記載する前に必ず当該ファイルを実際に開き、冒頭の見出し（`# タイトル`）から1〜3行を抜粋すること。開かずに推測で概要を記載してはならない）
 
-### reports/ (Work-in-progress reports / reference information)
-- [filename](path) — Summary
+### reports/ （作業中レポート・参考情報）
+- [ファイル名](パス) — 概要
 
-### memory/ (Behavior rules / judgment criteria)
-- [filename](path) — description
+### memory/ （行動ルール・判断基準）
+- [ファイル名](パス) — description
 
-### Recommended Reference Order
-1. First, check confirmed knowledge in knowledge/ (SSOT = Single Source of Truth)
-2. Next, check past investigations in reports/ (work-in-progress analysis and insights)
-3. Keep memory/ rules in mind before starting work (lessons from past sessions)
+### 推奨参照順序
+1. まず knowledge/ の確定知識を確認（SSOT = Single Source of Truth）
+2. 次に reports/ の過去調査を確認（作業中の分析・着眼点）
+3. memory/ のルールを意識して作業開始（過去の教訓）
 
-### Divergence / Conflict Check
-If the same topic appears in both knowledge/ and reports/, treat knowledge/ (confirmed version) as SSOT
-and flag any differences found in reports/ (work-in-progress version).
+### 差分・矛盾チェック
+knowledge/ と reports/ で同一テーマの記述がある場合、knowledge/（確定版）を SSOT として参照し、reports/（作業版）の差分に注意を促す。
 ```
 
-### Step 6: Divergence and Conflict Check
-If the same topic appears in both `knowledge/` and `reports/`, report `knowledge/` (confirmed version) as the SSOT and flag divergences with the `reports/` (work-in-progress version).
+### Step 6: 重複・矛盾チェック（Step 5の報告作成前に実施）
+Step 5のテンプレート内「### 差分・矛盾チェック」に記載する内容は、本Stepで knowledge/ と reports/ の該当ファイルを比較した結果を反映すること。Step 5は出力の型を示すのみであり、実際の比較作業は本Stepで行う。
 
 ---
 
-## When to Use
+## 使用タイミング
 
-| Timing | Example |
-|--------|---------|
-| **Before starting a new investigation** | "Starting investigation of PR2 contract domain" → list existing contract-related knowledge |
-| **Before organizing domain knowledge** | "Creating SPEC for photo quality management" → check existing quality-related investigation results |
-| **Before impact analysis** | "Changing the pricing API in the core backend" → understand existing pricing feature analyses |
-| **Before integrating domain knowledge** | "Organizing legacy features" → list past legacy investigation reports |
+| タイミング | 例 |
+|-----------|-----|
+| **新規調査着手前** | 「PR2 契約ドメインの調査を開始する」-> 契約関連の既存知識を列挙 |
+| **ドメイン整理前** | 「写真品質管理の SPEC を作成する」-> 品質関連の既存調査結果を確認 |
+| **影響分析前** | 「価格 API を変更する」-> 価格機能の既存分析結果を把握 |
+| **ドメイン知識統合前** | 「レガシー機能を整理する」-> 過去のレガシー調査レポートを列挙 |
 
 ---
 
-## Notes
+## I/O仕様
 
-### When search results return 0 matches
+### OUTPUT
+| 種別 | 形式 | 出力先 |
+|------|------|--------|
+| 関連コンテキスト一覧 | Markdown（Step 5の出力形式） | stdout（報告）。セッションを跨いで再利用する場合は reports/ への保存をオーナーが判断する |
+
+---
+
+## 現状の制約
+
+本スキルは他スキルからの後続呼び出し・前提条件としての参照を受けていない（2026-08-06時点、全SKILL.md実測）。実行契機はメインセッションの裁量に委ねられている。
+
+---
+
+## 注意事項
+
+### grep実行時の前提確認
+実行前に対象ディレクトリの存在を `ls <ディレクトリ> >/dev/null 2>&1 && echo OK || echo NG` 等で確認し、NGの場合は「検索実行不可（対象ディレクトリ不在）」と「検索結果0件（該当情報なし）」を区別して報告すること。
+
+### 検索結果が 0 件の場合
 ```
-No related existing information found. New investigation required.
+関連する既存情報なし。新規調査が必要。
 
-[Recommended Actions]
-- Expand keywords and re-search
-- Check knowledge/README.md for domain knowledge structure
-- Plan to integrate results into knowledge/ after investigation is complete
+【推奨アクション】
+- 関連キーワードを拡張して再検索
+- knowledge/README.md でドメイン知識の構成を確認
+- 調査完了後は knowledge/ に統合することを想定して着手
 ```
 
-### When search results are too many (20+ files)
-Narrow keywords and report only the 5-10 most relevant files.
+### 検索結果が多すぎる場合（20件超）
+キーワードを絞り込み、最も関連度の高い5〜10件に絞って報告。
 
-**Examples**:
-- "price" → reclassify as "price API", "price setting", "wholesale price", etc.
-- "partner" → reclassify as "partner contract", "partner portal", etc.
+関連度の判定基準（優先順）: (1) キーワードとの完全一致度が高いファイル名 (2) knowledge/ を reports/ より優先 (3) ファイルの更新日時が新しいもの。基準を適用した結果を報告に一言添えること。
 
-### Distinguishing knowledge/ from reports/
-- **knowledge/ (confirmed)**: Project-wide confirmed information. Reference as SSOT.
-- **reports/ (work-in-progress)**: Investigation results and analyses created during a session. Reference as supplementary information.
+**例**: 
+- 「価格」->「価格API」「価格設定」「卸値」等で再分類
+- 「カメラマン」->「カメラマン報酬」「カメラマン管理」等で再分類
 
----
-
-## Automated Injection via Hook
-
-This skill can also be triggered automatically via the `UserPromptSubmit` hook using `scripts/context_inject.py`.
-See `docs/hooks-setup.md` for configuration instructions.
-
-The hook script analyzes keywords in the user's prompt and injects relevant feedback memory
-and knowledge file paths into the system context before each response.
+### knowledge/ と reports/ の区別
+- **knowledge/ (確定版)**: プロジェクト全体で確定した情報。SSOT として参照
+- **reports/ (作業中)**: セッション中に作成された調査結果・分析・提案。参考情報として参照
 
 ---
 
-## Implementation Notes
+## 実装上の留意点
 
-### Extracting knowledge/ file summaries
-Extract 1-3 lines from the file heading (`# Title`) as a summary.
+### knowledge/ ファイルの概要抽出
+ファイル開始時の見出し（`# タイトル`）から1〜3行を概要として抜粋すること。
 
-### Path display rules
-- Display paths relative to the project root (e.g., `knowledge/domain/...`)
-- Use absolute paths only when needed for shell commands
+### パス表示ルール
+- 相対パスではなく、必ずプロジェクトルートからの絶対パスで表示
 
-### Case sensitivity / underscores / hyphens
-Consider both `-` and `_` during search. For example, search for both `current_spec` and `current-spec`.
-
----
-
-## Expected Benefits
-
-| Problem | Solution |
-|---------|---------|
-| Existing information is overlooked when starting a task | Steps 2-4 automatically list existing information |
-| Same topic is described redundantly in knowledge/ and reports/ | Step 6 divergence check detects conflicts |
-| Duplicate new investigations | "No existing information" judgment confirms that new investigation is truly new |
-| Past lessons are not utilized | memory/ search surfaces past judgment criteria and behavior rules |
+### 大文字小文字・アンダースコア・ハイフン
+検索時は「-」と「_」両方を考慮。例: `current_spec` と `current-spec` の両方を検索対象に含める。
 
 ---
 
-## Version History
+## 期待される効果
 
-| Date | Version | Changes |
+| 課題 | 解決方法 |
+|------|--------|
+| タスク着手時に既存情報が見落とされる | Step 2-4 の検索で既存情報を自動列挙 |
+| knowledge/ と reports/ に同一テーマの重複記述がある | Step 6 の差分チェックで矛盾を検出 |
+| 新規調査の重複 | 「既存情報なし」判定で新規調査が真に新規であることを確認 |
+| 過去の教訓が活用されない | memory/ の検索で過去の判断基準・行動ルールを参照 |
+
+---
+
+## バージョン履歴
+
+| 日付 | Version | 変更内容 |
 |------|:-------:|---------|
-| 2026-05-25 | 1.0 | Initial release. 6-step search/organize/output flow, notes on 0 results and 20+ results, automated hook integration reference. |
+| 2026-05-25 | 1.0 | 初版作成。6ステップの検索・整理・出力フロー、6つの注意事項、4つの使用タイミング、2つの実装留意点を定義 |
+| 2026-06-01 | 1.1 | DLurker 向け汎用化。個人パスを `<PROJECT_ROOT>` と `~/.claude/projects/<project-hash>/memory/` に変換 |
+| 2026-07-10 | 1.2 | frontmatterのdescriptionとtriggersを1フィールドに統合（トリガー条件を本文へ明記） |

@@ -65,8 +65,8 @@ Phase 3: EXECUTE — Make changes safely
   /implement   → Propose changes → Create PR
 
 Phase 4: CAPTURE — Preserve knowledge
-  /current-prd → Reverse-engineer specs from code
-  /doc-update  → Update docs for target audience
+  /legacy-decode → Reverse-engineer specs from code
+  /doc-organize  → Update docs for target audience
 ```
 
 Ask: "Which phase interests you? Or describe your situation and I'll recommend where to start."
@@ -84,7 +84,7 @@ Based on the user's selection, provide:
 
 **Journey 1: System Onboarding (new to the codebase)**
 ```
-/deep-dive [repo] → /understand [key-feature] → /current-prd [repo]
+/deep-dive [repo] → /understand [key-feature] → /legacy-decode [repo]
 ```
 "Start with the big picture, then zoom into key features, then generate specs."
 
@@ -102,7 +102,7 @@ Based on the user's selection, provide:
 
 **Journey 4: Knowledge Building**
 ```
-/current-prd [repo] → /doc-update [audience]
+/legacy-decode [repo] → /doc-organize [audience]
 ```
 "Extract specs from code, adapt for your audience."
 

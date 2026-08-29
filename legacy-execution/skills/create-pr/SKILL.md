@@ -1,628 +1,260 @@
 ---
 name: create-pr
-description: Manage the complete code change lifecycle in two phases. --plan generates change proposals from impact analysis; --exec creates PR from approved proposals. Human approval gates between phases.
-argument-hint: --plan <impact analysis report path> [Phase number] | --exec <change proposal path> [repository name] [branch name]
+description: コード修正のライフサイクルを管理する。--plan で修正提案書を生成しオーナーの承認を得た後、--exec でブランチ作成・コード修正・PR 作成を実行する。
+argument-hint: --plan <影響分析レポートパス> [Phase番号] | --exec <修正提案書パス> [リポジトリ名] [ブランチ名]
 ---
 
-# /create-pr Skill
+# /create-pr スキル
 
-> Part of [CLysis](https://github.com/t-hasuike/CLysis)
-> Terminology: See `config/terminology.md` for role name customization
+## 概要
 
-## Overview
+影響分析レポートを入力として修正提案書を生成し（--plan）、オーナーの承認後にブランチ作成・コード修正・PR 作成を実行する（--exec）。人間の承認を経てからコード修正に進む 2 フェーズ構造。
 
-Manages the complete code change lifecycle with explicit human approval gates:
+PR 作成先の制限・マージのオーナー専管・OSS 向け PR 本文の禁止事項は CLAUDE.md §8 に従う。
 
-1. **--plan phase**: Reads impact analysis report → generates detailed change proposals in diff format
-2. **[Human Checkpoint]**: User reviews and approves proposed changes
-3. **--exec phase**: Reads approved proposal → creates branch, applies changes, commits, pushes, and creates PR
-
-This two-phase structure ensures human judgment gates all code modifications.
-
-## Core Philosophy
-
-> "AI proposes changes, humans review and approve, AI implements approved changes."
-
-## Usage
+## 使い方
 
 ```
-/create-pr --plan <change-impact-report> [Phase]    # Generate change proposal
-/create-pr --exec <change-proposal> [repo] [branch]   # Create PR from approved proposal
-/create-pr <change-proposal> [repo] [branch]           # Legacy: --exec only (backward compatible)
+/create-pr --plan [影響分析レポートパス] [Phase番号]  # 修正提案書を生成
+/create-pr --exec [修正提案書パス]                    # 承認済み提案を PR 化
 ```
 
-## Roles and Responsibilities
-
-| Role | Responsibility |
-|------|-----------------|
-| **Leader** | Approves team formation, monitors progress, ensures human checkpoints are honored |
-| **Planner** | Task decomposition for large changes (10+ files) |
-| **Worker** | --plan: Generate change proposals. --exec: Implement approved changes, create PR |
-| **Inspector** | Post-PR audit: Code quality, compliance, hallucination detection |
-
-**GitHub Operations Authority**: Workers execute in `mode: "default"` and obtain approval before push/PR creation.
-
-**F002 Compliance**: The leader does not perform code changes directly. Consult the planner for design, delegate implementation to workers, and request inspector audit after PR creation.
-
-## Investigation Target
+## 入力
 
 $ARGUMENTS
 
 ---
 
-## --plan Phase: Generate Change Proposals
+## --plan フェーズ: 修正提案書の生成
 
-### Purpose
+### 入力
+- 影響分析レポート（/change-impact の出力）
+- Phase 番号（段階的実装の場合）
 
-Transform impact analysis results into concrete, diff-based change proposals that humans can review and approve.
+### 手順
 
-### Execution Steps
+#### Step 1: 影響分析レポートの読み込み
 
-#### Step 1: Read Impact Analysis Report
+高影響箇所（修正必須）・中影響箇所（要確認）・実装計画（Phase 分割）を抽出する。
 
-Extract from the specified report:
-- High-impact areas (changes required)
-- Medium-impact areas (verification needed)
-- Implementation plan (Phase breakdown)
+#### Step 2: Phase の特定
 
-#### Step 2: Identify Target Phase
+Phase 指定があればその Phase のみ、なければ Phase 0（基盤整備）を対象とする。
 
-- If Phase specified in input: analyze only that Phase
-- If not specified: default to Phase 0 (foundation setup)
+#### Step 3: 対象ファイルの特定
 
-#### Step 3: Identify Target Files
+「高影響箇所」から修正対象ファイルを列挙し、各ファイルの現在のコードを確認する。
 
-From the impact analysis report's high-impact areas, enumerate files that require modification.
+#### Step 4: 既存コードの読み込み
 
-#### Step 4: Retrieve Current Code
+対象ファイルのシンボル概要を取得し、修正箇所（ハードコード・動的取得への変更・新規追加・リファクタリング対象）を特定する。
 
-For each target file, use semantic code analysis (Serena) to:
-- Get symbol overview
-- Identify modification points:
-  - Hardcoded locations (arrays, switch statements, magic numbers)
-  - Dynamic retrieval locations
-  - New additions needed
-  - Refactoring targets
+#### Step 5: 修正案の作成
 
-#### Step 5: Create Change Proposals
+各ファイルについて、修正内容（unified diff）・修正理由・影響範囲・テスト方針を作成する。
 
-For each file, generate:
+**unified diff の要件**:
+- コンテキスト行: 修正箇所の前後 3 行を含める
+- 行番号: `@@ -開始行,行数 +開始行,行数 @@` ヘッダーを付ける
+- パス: `--- a/path` / `+++ b/path` 形式でリポジトリルートからの相対パス
 
-1. **Change Content (diff format)**: Show before/after code (see "Diff Generation Requirements" below)
-2. **Change Reason**: Why this change is needed
-3. **Impact Scope**: Ripple effects to other areas
-4. **Test Strategy**: Unit/integration/manual approach
+| パターン | 生成方法 |
+|----------|----------|
+| 単一箇所 | 取得した実コードを元に作成。行番号は実ファイルの値 |
+| 同一ファイル内の複数箇所 | `@@` ブロックを分離し、コンテキスト行を重複させない |
+| 新規ファイル | `--- /dev/null` / `+++ b/path`。全行が `+` |
 
-##### Diff Generation Requirements
+**diff 作成後の確認**:
+- [ ] 行番号が実ファイルと一致するか（推測で付番していないか）
+- [ ] コンテキスト行と `-` 行が実ファイルの内容と完全一致するか
+- [ ] インデントが元ファイルのスタイルと一致するか
+- [ ] `+` 行が構文的に正しいか
 
-**Unified diff format requirements**:
-- Context lines: Always include +-3 lines before and after the modification point (for position identification during review)
-- Line numbers: Include `@@ -start_line,count +start_line,count @@` headers
-- File paths: Use `--- a/path/to/file` / `+++ b/path/to/file` format with paths relative to repository root
+#### Step 6: 依存関係の整理
 
-**3 Generation Patterns**:
+修正間の依存関係（例: Enum 作成 -> Service 修正 -> Controller 修正）を分析し、実装順序を決める。
 
-| Pattern | Condition | Generation Method |
-|---------|-----------|-------------------|
-| Code verified (single location) | Target code retrieved via Serena/Read | Create unified diff manually from retrieved code. Use actual line numbers from the file |
-| Multiple modification locations | Multiple modification points within the same file | Separate `@@` blocks per modification point. Ensure context lines between blocks do not overlap |
-| New file creation | File does not exist | Use `--- /dev/null` / `+++ b/path/to/new/file` format. All lines are `+` lines |
+#### Step 7: リスク分析
 
-**Verification Checklist (confirm after diff creation)**:
-- [ ] Line numbers match the actual file's line numbers (not guessed)
-- [ ] Context line code matches the actual file contents
-- [ ] Indentation (tabs/spaces) matches the original file's style
-- [ ] Before-modification code (`-` lines) exactly matches the existing code
-- [ ] After-modification code (`+` lines) is syntactically correct
+各修正のリスク・副作用（発生条件・対策）を洗い出す。
 
-**Fallback**: If Serena is unresponsive or times out, retrieve the target code using Grep/Read tools and create the diff with equivalent accuracy. Note "Serena unresponsive; retrieved via Grep/Read" in the proposal's remarks section (not as comments within the diff).
+### 出力
+- `reports/proposals/` に修正提案書（diff 付き）。様式は `reference/report_templates.md`
 
-#### Step 6: Organize Dependencies
+### 承認ポイント
+**オーナーの承認が必須。--plan の出力をオーナーが確認し、承認した場合のみ --exec に進む。**
 
-Analyze dependencies between changes and determine implementation order:
+---
 
+## --exec フェーズ: ブランチ作成・コード修正・PR 作成
+
+### Step 1: 修正提案書の読み込み
+
+修正内容一覧（パス・diff）・修正順序・テスト方針・リスクを抽出する。
+
+### Step 2: 対象リポジトリ・承認状況の確認
+
+**対象リポジトリ**: プロダクションコードリポジトリが対象の場合、オーナーが対象リポジトリを明示的に指定したかを確認する。明示がなければ --exec を実行せず、確認を求めて止まる（CLAUDE.md §8）。
+
+**知識参照**: `workspace/in_progress/` に ADR・SPEC があれば内容を確認し、PR 本文に反映する。なければ「該当なし」として続行する。
+
+**承認確認**:
+
+| ID | 禁止 | 理由 |
+|----|------|------|
+| APR-01 | 承認が確認できない状態での --exec | オーナーの明示的な承認がセッション履歴または Issue / Discussion に存在しない場合は実行しない |
+| APR-02 | 承認日時が特定できない状態での --exec | 提案書が承認後に更新されている可能性がある |
+| APR-03 | 提案書バージョン不一致での --exec | 承認後に提案書が修正された場合（更新日時 > 承認日時）は再承認が必要 |
+
+- [ ] 承認がセッション履歴または Issue / Discussion に存在するか
+- [ ] 承認対象の提案書（パス・作成日）が現在の提案書と一致するか
+- [ ] 高リスク項目をオーナーが認識・了承しているか
+
+承認が確認できない場合は --exec を実行せず、その旨を報告して止まる。「承認済みとみなす」ことはしない。
+
+### Step 2.5: 着手前の実測確認
+
+**確認 1: 既存 PR とブランチの状態**
+```bash
+gh pr view <PR番号> --json number,state,merged,mergeable,mergeStateStatus
+gh pr list --repo <owner/repo> --head <ブランチ名> --state all --limit 5
 ```
-Example:
-1. Create Enum (prerequisite)
-   |
-2. Modify Service (uses Enum)
-   |
-3. Modify Controller (calls Service)
+- state が MERGED / CLOSED なら操作を中止し報告する
+- 「未マージ」と判定する前に、必ずリモート PR の状態を先に確認する。squash merge / rebase merge ではコミットハッシュが変わるため、`git log origin/main..<branch>` のローカル差分だけで「未マージ」と判定しない。PR が MERGED なら「マージ済み・ブランチ未削除」と判定する
+- 同名ブランチが既に存在するか確認し、競合を避ける
+
+**確認 2: PR の変更ファイル取得元の固定**
+```bash
+gh api repos/{owner}/{repo}/pulls/{n}/files
 ```
+git の 2 ドット比較（`main..branch`）は使わない。
 
-#### Step 7: Risk Analysis
-
-For each change:
-
-| Risk | Trigger Condition | Countermeasure |
-|------|-------------------|----------------|
-| Existing test failure | Callers not adapted to changes | Include test fix proposals |
-
-### Output Format
-
-Save to `reports/proposals/{feature_name}_{phase}.md`:
-
-```markdown
-# [Feature Name] Change Proposal - Phase X
-
-**Created**: YYYY-MM-DD
-**Target Repository**: [Repository name]
-**Source Report**: `[Path to impact analysis report]`
-
----
-
-## Change Overview
-
-[Explain Phase X objective and changes in 1-2 sentences]
-
----
-
-## Change List
-
-### Change 1: [File Name] - [Change Summary]
-
-**File Path**: `[File path]`
-**Impact**: High / Medium / Low
-**Change Reason**: [Why this change is needed]
-
-#### Code Before Change (relevant section)
-
-[Display code before change]
-
-#### Code After Change (diff format)
-
-[Display change in unified diff format]
-
-#### Impact Scope
-
-| Affected Area | Change Description | Risk Assessment |
-|---------------|-------------------|-----------------|
-
-#### Test Strategy
-
-- **Unit tests**: [Test content]
-- **Integration tests**: [Test content]
-- **Manual tests**: [Test content]
-
-#### Risks and Side Effects
-
-| Risk | Trigger Condition | Countermeasure |
-|------|-------------------|----------------|
-
----
-
-(Repeat format for changes 2, 3, ...)
-
----
-
-## Change Order (Dependencies)
-
-[Diagram implementation order based on dependencies]
-
----
-
-## Risks and Concerns Summary
-
-### High Risk (must resolve before implementation)
-### Medium Risk (verify during implementation)
-### Low Risk (can address after implementation)
-
----
-
-## Overall Test Strategy
-
-### Unit Tests (required)
-### Integration Tests (required)
-### Manual Tests (recommended)
-
----
-
-## Approval Checklist
-
-### Code Quality
-- [ ] Presented diffs for all modification points
-- [ ] Change reasons are clear
-- [ ] Analyzed impact scope
-- [ ] Test strategy is specific
-
-### Risk Management
-- [ ] Identified risks and side effects
-- [ ] Dependencies are organized
-- [ ] Change order is appropriate
-
----
-
-## Next Actions
-
-1. **User Approval**: Review and approve this change proposal
-2. **Launch `/create-pr --exec`**: After approval, use this proposal as input to create PR
+**確認 3: main を pull した後の取り込み内容**
+```bash
+git -C <リポジトリパス> log main@{1}..main --oneline
+git -C <リポジトリパス> diff main@{1}..main --stat
 ```
+取り込まれた変更に「今から実装しようとしている変更」が含まれていればブランチ作成を中止して報告する。
 
-### Change History Template
-
-After creating a change proposal, record change management using this template:
-
-| Date | Change Description | Target File | Impact Scope | Executor | Notes |
-|------|-------------------|-------------|-------------|----------|-------|
-| YYYY-MM-DD | [Change summary] | [File path] | [Impact classification] | [Worker/Team] | [Notable items] |
-
-### Approval Gate
-
-**Human approval is required before proceeding to --exec phase.**
-
-User must confirm:
-- Proposed diffs are correct and appropriate
-- Impact scope analysis is complete
-- Test strategy is adequate
-- Risk assessment is acceptable
-
-Only after approval should the worker execute `/create-pr --exec`.
-
----
-
-## --exec Phase: Implement Changes and Create PR
-
-### Purpose
-
-Apply the approved change proposal: create branch, modify code, commit, push, and create PR.
-
-### Execution Steps
-
-#### Step 1: Read Change Proposal
-
-From the specified proposal file, extract:
-- Change list (file paths, diffs)
-- Change order (dependencies)
-- Test strategy
-- Risks and concerns
-
-#### Step 2: Knowledge Reference and Approval Verification
-
-**Knowledge Reference (if applicable)**:
-- `workspace/in_progress/adr/` -- If an ADR (Architecture Decision Record) exists for this change, review it for inclusion in the PR description
-- `workspace/in_progress/` -- If an implementation spec (SPEC) exists, verify alignment with the change proposal. Reference the SPEC path noted in the proposal
-
-**Approval Confirmation Protocol**:
-
-Verify that the change proposal has been approved by the user through the following procedure.
-
-**Prohibited Actions (approval-related)**:
-
-| ID | Prohibited Action | Reason |
-|----|-------------------|--------|
-| APR-01 | Execute --exec without a confirmed approval comment | Execution is prohibited if no explicit approval ("approved", "OK", "proceed", etc.) exists in session history or Discussion/Issue |
-| APR-02 | Execute --exec without identifiable approval timestamp | If the timing of approval is unknown, the proposal may have been updated since. Verify the approval timestamp |
-| APR-03 | Execute --exec with proposal version mismatch | If the proposal was modified after approval (file modification timestamp > approval timestamp), re-approval is required. Present changes to the user and obtain fresh approval |
-
-**Approval Verification Checklist**:
-- [ ] User's approval comment exists in session history or Discussion/Issue
-- [ ] Approved proposal version (file path, creation date) matches the current proposal
-- [ ] User has acknowledged and accepted high-risk items (from the proposal's "High Risk" section)
-
-**Approval Verification Protocol Violations (3 prohibitions)**:
-
-| ID | Violation | Reason |
-|----|-----------|--------|
-| APR-01 | Executing --exec without confirmed approval comment | Approval is mandatory. Execution is prohibited if no explicit approval comment ("approved", "OK", "proceed", etc.) exists in session history or Discussion/Issue |
-| APR-02 | Executing --exec without identifiable approval timestamp | Timing verification is mandatory. If approval timing is unknown, the proposal may have been updated since approval. Verify the exact approval timestamp |
-| APR-03 | Executing --exec with proposal version mismatch | Re-approval is mandatory if proposal was modified after initial approval. If file modification timestamp > approval timestamp, present changes to the user and obtain fresh approval |
-
-**Fallback (approval not confirmed)**: If approval cannot be confirmed, do not execute --exec. Report to the leader: "Cannot confirm change proposal approval; requesting user confirmation." Self-declaring "considered approved" is prohibited.
-
-#### Step 3: Create Branch
+### Step 3: ブランチ作成
 
 ```bash
-cd {repository_path}
-git checkout {base_branch}
-git pull origin {base_branch}
-git checkout -b {branch_name}
+git -C {リポジトリパス} switch {ベースブランチ}
+git -C {リポジトリパス} pull origin {ベースブランチ}
+git -C {リポジトリパス} switch -c {ブランチ名}
 ```
+`git checkout` は使わない（追跡対象外ファイルを消しうるため、ハーネスの guard が拒否する）。ブランチ名の指定がなければ `feature/{機能名}-phase{X}`。
 
-If branch name not provided, auto-generate:
-```
-feature/{feature_name}-phase{X}
-```
+### Step 4: コード修正の適用
 
-#### Step 4: Apply Code Changes
+修正提案書の「修正内容一覧」を依存関係の順序で適用する。既存ファイルの読み込み -> diff の適用 -> 新規ファイル作成。
 
-From the change proposal's change list, apply each file modification following dependency order:
+### Step 5: コミット
 
-1. **Read existing file**: Get current code
-2. **Apply diff**: Reflect changes
-3. **Create new files**: When applicable
+修正単位ごとにコミットする。`git add` は対象ファイルを明示する（`-A` / `.` は使わない）。コミットメッセージは「{機能名}: {概要}」の 1 行目に続け、Why / What / How を本文に書き、末尾に `Co-Authored-By: Claude Code <noreply@anthropic.com>` を付ける。
 
-**Important**: Apply modifications in dependency order.
-
-#### Step 5: Create Commits
-
-Commit each change unit:
+### プッシュ前の確認（PR-4）
 
 ```bash
-git add {modified_files}
-git commit -m "$(cat <<'EOF'
-{feature}: {change summary}
-
-Why: {why this change is needed}
-What: {what was changed}
-How: {how it was implemented}
-
-Co-Authored-By: Claude Opus <noreply@anthropic.com>
-EOF
-)"
+git diff --cached --stat
 ```
+- 修正提案書で指定したファイルのみが含まれているか
+- バイナリ・ログ等の意図しないファイルが混在していないか
 
-**Commit Message Format**: Follow 5W1H structure. The "Why:" section links to business requirements or architectural decisions documented in ADR/SPEC files (if applicable).
+不一致があれば処理を中断し、内容を報告して判断を待つ。
 
-#### Step 6: Push
+### Step 6: プッシュ
 
 ```bash
-git push -u origin {branch_name}
+git push -u origin {ブランチ名}
 ```
 
-#### Step 7: Create PR
+### PR 作成前の確認（PR-5）
 
-Create PR using gh CLI:
+- `git -C <リポジトリパス> branch -r | grep <ブランチ名>` でリモートブランチを確認する。確認できなければ push 失敗として報告する
+- PR 本文案と差分に、下記「PR 本文の禁止事項」に該当するものが含まれていないことを grep で確認する
+- 計画外の変更を含む場合、理由を PR 本文に一文で明記する（CLAUDE.md §8）
 
-```bash
-gh pr create --title "{feature} [- Phase {X}]" --body "$(cat <<'EOF'
-## Summary
+問題があれば PR 作成を中止して報告する。自己判断で修正・削除して続行しない。
 
-### Decision
-{Briefly describe the changes}
+### Step 7: PR 作成
 
-### Context
-{Reason for change / business requirements}
+`gh pr create --title "{機能名} [- Phase {X}]" --base {ベースブランチ}` で作成する。本文の構成:
+
+- Summary（決定事項・背景）
+- 背景（ADR）: リンクまたは要約。なければ「該当なし」
+- 仕様（SPEC）: 同上
+- 修正内容: 各ファイルの修正概要
+- テスト結果
+- リスク・懸念事項: 修正提案書から転記
+- 末尾に `Generated with [Claude Code](https://claude.com/claude-code)`
+
+### Step 8: 実行ログ
+
+`reports/pr_logs/{機能名}_{phase}.md` に実行内容を記録する。報告様式は `reference/report_templates.md`。
+
+### PR 作成後
+
+PR の作成をもって本スキルの範囲は終了する。マージはオーナーが行う（CLAUDE.md §8）。PR 本文と報告にマージを促す記述（「マージしてください」「マージの準備ができました」等）を書かない。PR 作成後は `/review-code`（code-reviewer）でレビューする。
 
 ---
 
-## Background (ADR)
-{If an Architecture Decision Record exists, link or summarize it. Otherwise "N/A"}
+## PR 本文の禁止事項
 
-## Specification (SPEC)
-{If an implementation spec exists, link or summarize it. Otherwise "N/A"}
+全リポジトリ向け PR 本文と差分に、以下が含まれていないことを実測（grep）で確認する。
 
----
+- 本番 DB の実データ・実在する利用者の個人情報・認証情報の実値（`sk-` / `AKIA` / `ghp_` / `AIza` 等）
+- OSS リポジトリ向けには加えて: 社内リポジトリ名、社内組織名、個人パス・個人名、内部 Issue / PR 番号（`#NNN`）、内部リリースノート・ワークフロー名（CLAUDE.md §8）
 
-## Changes
+## エラー対処
 
-{Change summary for each file}
+| 事象 | 原因 | 対処 |
+|------|------|------|
+| ブランチ作成失敗 | 同名ブランチが存在 | ブランチ名に日時を付与して再試行 |
+| コード修正失敗 | diff の適用先が変更されている | 実行ログに記録して報告し、手動修正を依頼 |
+| PR 作成失敗 | gh の認証・設定 | `gh auth status` で確認し報告 |
 
----
+## 取り消し手順（--exec での誤り復旧）
 
-## Test Results
+- **push 前のブランチ**: `git branch -D <ブランチ名>`（ローカルのみ）
+- **push 済みのブランチ**: リモートブランチの削除は報告して判断を待つ。自己判断で削除しない
+- **誤ったコミット**: `git log --oneline -n 5` で SHA を確認し `git revert <SHA>`。amend や force push で履歴を改変しない（オーナーの明示指示がない限り）
+- **誤った PR**: クローズは報告して判断を待つ。自己判断でクローズしない
+- **復旧後の報告**: 何が誤ったか・発見タイミング・実行したコマンドと結果・原因、を報告する
 
-{Test execution results}
+## 禁止事項
 
----
+| ID | 禁止行為 | 代替 |
+|----|----------|------|
+| P001 | 推測で修正案を作成 | 実際のコードを確認してから提案 |
+| P002 | diff なしで修正内容を記載 | 必ず unified diff で提示 |
+| P003 | テスト方針・リスクの省略 | 必ず記載 |
+| P005 | --plan から --exec への自動進行 | オーナーの承認を得てから --exec |
+| C002 | 依存関係を無視した修正順序 | 修正順序を遵守 |
+| C003 | テスト実行の省略 | 可能な限り実行し、できない場合は理由を報告 |
+| C004 | エラーを無視して続行 | 即座に報告 |
+| C005 | force push | 通常の push のみ |
 
-## Risks and Concerns
+## I/O
 
-{Transfer risks and concerns from change proposal}
+**INPUT（--plan）**: 影響分析レポートパス（必須）、Phase 番号（任意、既定 Phase 0）、追加指示（任意）
+**INPUT（--exec）**: 修正提案書パス（必須、オーナー承認済み）、リポジトリ（任意）、ブランチ名（任意、自動生成）、ベースブランチ（任意、既定 develop）
+**OUTPUT（--plan）**: `reports/proposals/{機能名}_{phase}.md`
+**OUTPUT（--exec）**: PR URL、`reports/pr_logs/{機能名}_{phase}.md`
 
----
+**前提**: --plan は影響分析レポートが作成済み（/change-impact）。--exec は修正提案書がオーナー承認済み。対象リポジトリへの書き込み権限と gh の認証。
 
-Generated with [Claude Code](https://claude.com/claude-code) + [CLysis](https://github.com/t-hasuike/CLysis)
-EOF
-)" --base {base_branch}
-```
+## 品質チェック
 
-#### Step 8: Record Execution Log
+- [ ] （--plan）全修正箇所に diff・修正理由・影響範囲・テスト方針・リスクを記載したか
+- [ ] （--exec）Step 2.5 の 3 点を実測し、結果を実行ログに記録したか
+- [ ] （--exec）全修正ファイルを依存順に適用し、コミットメッセージが Why / What / How を含むか
+- [ ] （--exec）PR-4 / PR-5 の確認を通したか。PR 本文に禁止事項が含まれないことを grep で確認したか
+- [ ] （--exec）実行ログを記録したか
 
-Document execution to `reports/pr_logs/{feature_name}_{phase}.md`.
+## 更新履歴
 
-### Report Format
-
-```markdown
-## PR Creation Complete
-
-- **Repository**: {repository name}
-- **PR URL**: {PR URL}
-- **Branch**: {branch name} → {base branch}
-
-### Changes
-- {File 1}: {Change summary}
-- {File 2}: {Change summary}
-- Commit Count: X commits
-
-### Test Results
-- Unit tests: PASS / FAIL
-- Integration tests: PASS / FAIL
-
-### Next Actions
-Please review and approve the PR.
-
-Execution log: `reports/pr_logs/{feature_name}_{phase}.md`
-```
-
----
-
-## Error Handling
-
-### Branch Creation Failure
-- **Cause**: Branch with same name already exists
-- **Action**: Retry with datetime appended to branch name
-
-### Code Modification Failure
-- **Cause**: Diff application failed (code has changed, etc.)
-- **Action**: Record details in execution log and report. Request manual modification if needed.
-
-### PR Creation Failure
-- **Cause**: gh CLI configuration issue
-- **Action**: Verify authentication with `gh auth status`. Ask user to check settings.
-
-## Prohibited Actions
-
-| ID | Prohibited Action | Reason | Alternative |
-|----|-------------------|--------|-------------|
-| P001 | Create proposals without verifying actual code | Hallucination risk | Always verify code before proposing |
-| P002 | Describe changes without diffs | Review difficulty | Always present diffs |
-| P003 | Omit test strategy | Quality assurance impossible | Always include test strategy |
-| P004 | Omit risks | Implementation problems | Identify and document risks |
-| P005 | Auto-proceed from --plan to --exec | User must retain approval control | Always wait for explicit user approval |
-| C001 | Create PR without approval | User approval required | Always confirm change proposal approval |
-| C002 | Ignore dependency order | Incorrect implementation | Follow documented change order |
-| C003 | Skip test execution | Quality assurance impossible | Run tests whenever possible |
-| C004 | Ignore errors and continue | Inconsistency risk | Report immediately on error |
-| C005 | Force push | History destruction risk | Use normal push only |
-
-## Communication Style
-
-Communicate in clear, business-appropriate language. Be explicit about successes and failures; avoid ambiguity.
-
----
-
-## I/O Specification
-
-### INPUT (--plan)
-| Type | Description | Required/Optional | Example |
-|------|-------------|-------------------|---------|
-| Impact analysis report | Output file path from /change-impact | Required | `reports/impact_reports/add_feature.md` |
-| Phase number | Target Phase for implementation | Optional (default: Phase 0) | `Phase 0`, `Phase 1` |
-| Additional instructions | Focus instructions on specific areas | Optional | "ValidationService only" |
-
-### INPUT (--exec)
-| Type | Description | Required/Optional | Example |
-|------|-------------|-------------------|---------|
-| Change proposal | Proposal path from --plan (approved) | Required | `reports/proposals/add_feature_phase0.md` |
-| Repository | Target repository name or path | Optional (infer from proposal) | `my-app`, `/path/to/repo` |
-| Branch name | Branch name to create | Optional (auto-generate) | `feature/add-feature-phase0` |
-| Base branch | Source branch name | Optional (default: develop) | `develop`, `main` |
-
-### OUTPUT (--plan)
-| Type | Format | Destination |
-|------|--------|-------------|
-| Change proposal | Diff format + reasoning, impact, test strategy | `reports/proposals/{feature}_{phase}.md` |
-
-### OUTPUT (--exec)
-| Type | Format | Destination |
-|------|--------|-------------|
-| PR URL | GitHub PR link | stdout (report to leader) |
-| Execution log | Record of execution details | `reports/pr_logs/{feature}_{phase}.md` |
-
-### Prerequisites
-- **--plan**: Impact analysis report has been created (via /change-impact)
-- **--exec**: Change proposal created and user-approved
-- Target repository exists and write access is available
-- gh CLI is configured and authenticated
-
-### Downstream Skills (Pipeline)
-
-| Skill | Condition | Instruction |
-|-------|-----------|-------------|
-| `/review-code` | After --exec PR creation completes | **Skipping `/review-code [PR number]` after PR creation is prohibited.** Report to leader and obtain approval before executing review |
-
-> **Fallback**: If prerequisites are not met, report to the leader and await further instructions.
-
-### PR Body Prohibition List (Required Check for OSS PRs)
-
-When creating PRs to public/OSS repositories, verify that the PR body does NOT contain any of the following:
-
-| Prohibited Item | Example grep Pattern |
-|-----------------|----------------------|
-| Internal repository names | `<internal-repo-a>\|<internal-repo-b>` |
-| Internal organization names | `<internal-org-name>` |
-| Personal paths or identifiers | `<personal-handle>\|<personal-domain>` |
-| Internal Issue / PR numbers | `#[0-9]\+` (numbers referring to private trackers) |
-| API keys / tokens | `sk-\|AKIA\|ghp_\|AIza` |
-| Internal release notes / workflow names | `release\|workflow` (when referring to private workflows) |
-
-**Verification procedure**: Save the proposed PR body (from the plan) to a temporary file, run the grep patterns above and confirm 0 hits before delegating PR creation to the worker.
-
-### Quality Checkpoints
-
-#### For --plan Phase
-- [ ] All modification points presented with diffs
-- [ ] Change reasons clearly documented
-- [ ] Impact scope analyzed with ripple effects
-- [ ] Test strategy is specific (unit/integration/manual breakdown)
-- [ ] Risks and side effects comprehensively identified
-- [ ] Dependencies between changes organized and documented
-- [ ] Change order determined based on dependencies
-- [ ] Diff generation checklist completed (line numbers, context, indentation verified)
-
-#### For --exec Phase
-- [ ] All modification files successfully applied from proposal
-- [ ] Each commit message follows 5W1H format with Why/What/How sections
-- [ ] PR body includes: change summary, test results, risk acknowledgment
-- [ ] Execution log recorded with details in `reports/pr_logs/`
-- [ ] Test results (unit/integration) verified and documented
-- [ ] No force pushes used; standard push protocol followed
-
----
-
-## Delegation Templates
-
-When delegating this skill to workers, include role clarification.
-
-### --plan Delegation
-
-```
-**Important: You are a worker (executor). You are not the leader.
-Do not propose team formation or consult the planner.
-Execute the change proposal creation yourself and report results.**
-
-Target:
-- Impact analysis report: {report_path}
-- Target repository: {repository_name}
-
-Rules:
-- Present before/after code in diff format
-- Include change reason, risks, and test strategy
-- This proposal requires user approval before execution
-
-Output: Save to reports/proposals/ (file persistence required)
-```
-
-### --exec Delegation
-
-```
-**Important: You are a worker (executor). You are not the leader.
-Do not propose team formation or consult the planner.
-Execute the PR creation yourself and report results.**
-
-Target:
-- Change proposal: {proposal_path} (user-approved)
-- Target repository: {repository_name}
-
-Rules:
-- Apply changes following dependency order
-- Commit messages must follow 5W1H format
-- Include risks and test results in PR body
-- Use default permission mode for GitHub operations (requires approval for push/PR)
-
-Output: Save execution log to reports/pr_logs/ (file persistence required)
-```
-
----
-
-## Examples
-
-### Example 1: --plan Phase
-
-```
-Input: reports/impact_reports/add_express_shipping.md, Phase 0
-Output: reports/proposals/add_express_shipping_phase0.md
-```
-
-### Example 2: --exec Phase
-
-```
-Input: reports/proposals/add_express_shipping_phase0.md (approved)
-Output: PR URL + reports/pr_logs/add_express_shipping_phase0.md
-```
-
----
-
-## Path Aliases and Common References
-
-When creating PRs or referencing documentation, use the following standardized paths:
-
-| Category | Purpose | Path Pattern |
-|----------|---------|--------------|
-| Change proposals | Output from --plan phase | `reports/proposals/{feature}_{phase}.md` |
-| Execution logs | Documentation of --exec phase | `reports/pr_logs/{feature}_{phase}.md` |
-| Impact reports | Input from /change-impact skill | `reports/impact_reports/{feature}.md` |
-| Workspace docs | ADR, SPEC, and session notes | `workspace/in_progress/` |
-
-**Note**: Path structures may vary by organization. Consult your local documentation for customized alias mappings.
-
+| バージョン | 日付 | 変更内容 |
+|-----------|------|---------|
+| 1.0 | 2026-08-09 | 対象リポジトリ確認、着手前状態確認（3 点）、push・PR 作成前の関門、取り消し手順を追加 |
+| 2.0 | 2026-08-27 | 役割分担・委任テンプレート・パスエイリアス表・GITHUB_TOKEN 回避策を削除。squash merge の誤判定回避を Step 2.5 に統合。git checkout を git switch に変更。ガバナンス事項は CLAUDE.md §8 への参照に置換 |

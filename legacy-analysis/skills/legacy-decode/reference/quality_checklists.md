@@ -1,118 +1,118 @@
-# Quality Checklists, Team Composition Templates, and I/O Specification Details
+# 品質チェックリスト・チーム編成テンプレート・I/O仕様詳細
 
-> **Created**: 2026-06-01
+> **作成日**: 2026-06-01
 
-Phase-specific quality checkpoints, team composition patterns, and input/output specification details.
+Phase 別の品質チェックポイント、チーム編成パターン、入出力仕様詳細を記載。
 
-## Phase 0 Checklist (Karo's Completion Judgment)
+## Phase 0 チェックリスト（計画の完了判定）
 
-Karo executes this checklist and when all items are "confirmed", proceeds to Phase 1.
+このチェックリストを実施し、全て「確認済み」になったら Phase 1 へ進行。
 
-| Item | Verification Content | Judgment |
+| 項目 | 確認内容 | 判定 |
 |-----|---------|------|
-| Target validity | Is the target "requiring blackbox decoding"? Is it not a feature where reverse-engineered specs already exist? | Confirmed / Needs Review |
-| Three elements of scope | Are target repositories (primary/reference), target features, and table/API/external integration boundaries explicitly stated? | Confirmed / Incomplete |
-| Question list | Are approximately 30 questions listed in priority order? | Confirmed / Insufficient |
-| Method selection | Is at least one method from Serena / grep / call hierarchy / DB schema / execution log assigned to each question? | Confirmed / Incomplete |
-| Quality gate definition | Are completion conditions (80% criterion) and rejection conditions (5 types of finding_id) documented? | Confirmed / Incomplete |
+| 解明対象の妥当性 | 対象が「ブラックボックス解明を要する」か。既に逆生成仕様書が存在する機能ではないか | 確認済み / 再検討要 |
+| スコープの三要素 | 対象リポジトリ（主要・参考）、対象機能、テーブル・API・外部連携の境界が明示されているか | 確認済み / 不完全 |
+| 問いのリスト化 | 30 個程度の問いが優先度順にリストアップされているか | 確認済み / 不足 |
+| 手法の選定 | 各問いに対して Serena / grep / call hierarchy / DB スキーマ / 実行ログから1つ以上の手法が割り当てられているか | 確認済み / 不完全 |
+| 品質ゲート定義 | 完了条件（80%基準）・差し戻し条件（5種類の finding_id）が明記されているか | 確認済み / 不完全 |
 
-## Phase 1 Checklist (Digging Completion Judgment)
+## Phase 1 チェックリスト（掘削完了判定）
 
-Ashigaru executes this checklist along with the "digging complete" report.
+このチェックリストを実施し、「掘削完了」の報告とともに。
 
-| Item | Verification Content | Judgment |
+| 項目 | 確認内容 | 判定 |
 |-----|---------|------|
-| Serena search executed | Was Serena symbol search performed for API endpoints, function names, and table names? | Complete / Skipped |
-| Call Hierarchy traced | Was the call chain traced up to maximum 5 levels from the Entry Point? | Complete / Partial / Not Done |
-| Grep cross-search | Was grep performed across all files using function names and table names to confirm gaps and hidden references? | Complete / Partial / Not Done |
-| DB schema checked | Were CREATE TABLE definitions, constraints, and FKs of target tables verified? | Complete / Partial / Not Done |
-| Soft-delete check | For tables using soft-delete, was the filter status in WHERE clauses recorded? (If applicable to your project) | Complete / Warning noted / N/A |
-| Completeness of fact recording | Do all findings have "file:line-number" evidence? Are inferences marked as "estimated"? | Confirmed / Incomplete |
+| Serena 検索実施 | API エンドポイント・関数名・テーブル名について Serena でシンボル検索が実施されたか | 完了 / スキップ |
+| Call Hierarchy 追跡 | Entry Point から呼び出しチェーンを最大5段階まで追跡したか | 完了 / 一部 / 未実施 |
+| Grep 横断検索 | 関数名・テーブル名で全ファイル検索し、漏れ・隠れた参照を確認したか | 完了 / 一部 / 未実施 |
+| DB スキーマ確認 | 対象テーブルの CREATE TABLE 定義・制約・FK を確認したか | 完了 / 一部 / 未実施 |
+| 論理削除条件 | 論理削除フラグを使うテーブルについて WHERE 句でのチェック状況を記録したか（CONVENTIONS.md） | 完了 / 警告あり（記録済み） |
+| 事実記録の完全性 | 全ての発見に「ファイル:行番号」の根拠が付いているか。推測に「推定」マークがあるか | 確認済み / 不完全 |
 
-## Phase 2 Checklist (Analysis Completion Judgment)
+## Phase 2 チェックリスト（分析完了判定）
 
-Ashigaru executes this checklist and reports as "analysis complete".
+このチェックリストを実施し、「分析完了」として報告。
 
-| Item | Verification Content | Judgment |
+| 項目 | 確認内容 | 判定 |
 |-----|---------|------|
-| Data flow diagram created | Was the full flow from input to processing to output expressed in text-based or Mermaid diagram? | Complete / Text only |
-| Table operation map | Were operation sources and timing for INSERT / UPDATE / DELETE / SELECT organized in a table? Is soft-delete check column included? | Complete / Incomplete |
-| Error handling recorded | Were 3 or more abnormal scenarios (payment failure, timeout, etc.) listed? | Complete / Only 1-2 |
-| Current implementation promises | Were the constraints and preconditions created by the current implementation recorded? | Complete / Insufficient |
-| New question detection and judgment | Were new questions detected? If so, was a judgment made about re-executing Phase 1? | Judged / Pending |
+| データフロー図の作成 | 入力->処理->出力の全フローを text-based または Mermaid 図で表現したか | 完了 / テキストのみ |
+| テーブル操作マップ | INSERT / UPDATE / DELETE / SELECT の操作元・タイミングをテーブルで整理したか。論理削除チェック欄はあるか | 完了 / 不完全 |
+| エラーハンドリング記録 | 異常系（決済失敗・タイムアウト等）のシナリオを 3 個以上列挙したか | 完了 / 1-2 個のみ |
+| 現在の実装による約束 | 現在の実装が作っている制約・前提条件を記録したか | 完了 / 不十分 |
+| 新問の検出・判定 | 新問が出たか。出た場合、Phase 1 再実行するか判定したか | 判定済み / 判定待ち |
 
-## Phase 3 Checklist (Metsuke Quality Gate Judgment)
+## Phase 3 チェックリスト（doc-reviewer による品質ゲート判定）
 
-Metsuke executes this checklist and determines one of "passed", "conditionally passed", or "rejected".
+doc-reviewer がこのチェックリストを実施し、「合格」「条件付き合格」「差し戻し」のいずれかを判定。
 
-| Item | Verification Content | Judgment |
+| 項目 | 確認内容 | 判定 |
 |-----|---------|------|
-| Evidence existence confirmed | Was grep / Serena existence verification independently performed for all code line numbers cited by Ashigaru? Did 95% or more exist? | Existence rate __% |
-| Answer rate calculated | Of the approximately 30 questions defined by Karo, how many have evidence-backed answers? Is it 80% or more? | Answer rate __% / Passed / Failed |
-| Soft-delete compliance | Is the soft-delete filter status documented for all queries operating on tables? (If applicable) | Compliant / Warning / Gap detected / N/A |
-| Cycle limit compliance | Is the Phase 1->2->3 loop within 3 times? If exceeded, is the reason recorded? | Normal / Exceeded (reason: ____) |
+| 根拠実在確認 | 掘削報告が引用した全コード行番号について grep / Serena で実在確認を実施。95% 以上が実在したか | 実在率 __% |
+| 回答率の計算 | Phase 0 で定義した問い 30 個のうち、根拠付き回答が何個あるか。80% 以上か | 回答率 __% / 合格 / 不合格 |
+| 約束の遵守 | テーブル操作するすべてのクエリについて論理削除条件のチェック状況が明記されているか（CONVENTIONS.md） | 準拠 / 警告あり / 漏れ検出 |
+| サイクル上限遵守 | Phase 1->2->3 ループが 3 回以内に収まっているか。超過の場合は理由を記録したか | 正常 / 超過（理由: ____） |
 
-## Phase 4 Checklist (Scribe Deliverable Creation Completion Judgment)
+## Phase 4 チェックリスト（成果物化完了判定）
 
-Scribe executes this checklist and reports as "deliverable creation complete".
+このチェックリストを実施し、「成果物化完了」として報告。
 
-| Item | Verification Content | Judgment |
+| 項目 | 確認内容 | 判定 |
 |-----|---------|------|
-| Reverse-engineered spec created | Was `knowledge/domain/[feature-area]/reverse_engineered_spec_[feature-name].md` created? | Created / Incomplete |
-| Spec format compliance | Does it include all of: frontmatter / overview / input / logic / output / error handling / soft-delete table? | Compliant / Incomplete |
-| Technical debt catalog entry | Was a new entry added to `knowledge/domain/technical_debt_catalog.md`? | Added / Newly created / Not needed |
-| Migration priority matrix connection | Was the corresponding item plotted/appended to `knowledge/domain/migration_priority_matrix.md`? | Appended / Newly created / Not needed |
-| File save confirmed | Are all files saved in the appropriate directory under `knowledge/domain/`? | Confirmed / Save incomplete |
+| 逆生成仕様書の作成 | `knowledge/domain/[PR番号]_[機能]/reverse_engineered_spec_[機能名].md` が作成されたか | 作成済み / 作成未了 |
+| 仕様書フォーマット準拠 | frontmatter / 概要 / 入力 / ロジック / 出力 / エラー処理 / 論理削除の扱い一覧が全て含まれるか | 準拠 / 不完全 |
+| 技術的負債カタログへの記入 | `knowledge/domain/technical_debt_catalog.md` に新エントリーが追加されたか | 追加済み / 新規作成 / 不要 |
+| 移行優先度マトリクスへの接続 | `knowledge/domain/migration_priority_matrix.md` に該当項目がプロット・追記されたか | 追記済み / 新規作成 / 不要 |
+| ファイル保存確認 | 全てのファイルが `knowledge/domain/` の適切なディレクトリに保存されているか | 確認済み / 保存未了 |
 
-## Team Composition Templates
+## チーム編成テンプレート
 
-### Standard Composition (Single Feature, Single Repository)
+### 標準編成（単一機能・単一リポジトリ）
 
-Estimated total duration: 2-4 hours.
+総工期の目安：2-4 時間。
 
-| Phase | Assigned Agent | Responsibility | Estimated Duration |
+| Phase | 担当エージェント | 責務 | 想定工期 |
 |-------|-----------------|------|---------|
-| **Phase 0** | Karo | Scope definition, approximately 30 questions, investigation plan, quality gate definition | 30-40 min |
-| **Phase 1-2** | Ashigaru (ashigaru-investigator) | Digging and analysis | 90-120 min |
-| **Phase 3** | Metsuke | Independent audit, rejection judgment | 30-45 min |
-| **Phase 4** | Ashigaru (ashigaru-scribe) | Writing spec, catalog, matrix | 45-60 min |
+| **Phase 0** | メインセッション | スコープ確定・問い 30 個程度・調査計画・品質ゲート定義 | 30-40 分 |
+| **Phase 1-2** | investigator | 掘削・分析 | 90-120 分 |
+| **Phase 3** | doc-reviewer | 独立監査・差し戻し判定 | 30-45 分 |
+| **Phase 4** | メインセッション | 仕様書・カタログ・マトリクス執筆 | 45-60 分 |
 
-### Large-Scale Composition (Cross-Repository)
+### 大規模編成（複数リポジトリ横断）
 
-Estimated total duration: 6-8 hours.
+総工期の目安：6-8 時間。
 
-| Phase | Assigned Agent | Responsibility | Estimated Duration |
+| Phase | 担当エージェント | 責務 | 想定工期 |
 |-------|-----------------|------|---------|
-| **Phase 0** | Karo | Subtask decomposition of multiple features, scope definition, individual question lists | 60-90 min |
-| **Phase 1-2 (parallel)** | Ashigaru A + Ashigaru B | Parallel digging in each repository | 90-120 min each |
-| **Phase 2 integration** | Ashigaru A + Ashigaru B | Create one integrated "data flow diagram" across repositories | 30-45 min |
-| **Phase 3** | Metsuke | Quality audit of integrated version | 45-60 min |
-| **Phase 4** | Ashigaru C (scribe) | Integrated spec, catalog, matrix entries | 60-75 min |
+| **Phase 0** | メインセッション | 複数機能をサブタスク化・スコープ確定・問い個別リスト化 | 60-90 分 |
+| **Phase 1-2（並列）** | investigator A + B | 各リポジトリの掘削を並列実行 | 各々 90-120 分 |
+| **Phase 2 統合** | メインセッション | リポジトリ間連携の「データフロー図」を1つ作成 | 30-45 分 |
+| **Phase 3** | doc-reviewer | 統合版の品質監査 | 45-60 分 |
+| **Phase 4** | メインセッション | 統合仕様書・カタログ・マトリクス記入 | 60-75 分 |
 
-## I/O Specification Details
+## I/O仕様詳細
 
-### I/O Specification (Input/Output File List - Retained in Main Body)
+### I/O仕様（入出力ファイル一覧 - 本体保持対象）
 
-| Phase | Output File | Path |
+| Phase | 出力ファイル | パス |
 |-------|-----------|------|
-| Phase 1-2 | Digging and analysis report | `reports/investigation/YYYYMMDD_[task-name]_phase2_analysis.md` |
-| Phase 3 | Metsuke audit result | Appended to end of same file "§Final. Metsuke Audit Results" |
-| Phase 4 | Reverse-engineered spec | `knowledge/domain/[feature-area]/reverse_engineered_spec_[feature-name].md` |
-| Phase 4 | Technical debt catalog | `knowledge/domain/technical_debt_catalog.md` |
-| Phase 4 | Migration priority matrix | `knowledge/domain/migration_priority_matrix.md` |
+| Phase 1-2 | 掘削・分析レポート | `reports/investigation/YYYYMMDD_[任務名]_phase2_analysis.md` |
+| Phase 3 | doc-reviewer 監査結果 | `reports/audit/YYYY.MM.DD_[任務名]_phase3.md` |
+| Phase 4 | 逆生成仕様書 | `knowledge/domain/[PR番号]_[機能]/reverse_engineered_spec_[機能名].md` |
+| Phase 4 | 技術的負債カタログ | `knowledge/domain/technical_debt_catalog.md` |
+| Phase 4 | 移行優先度マトリクス | `knowledge/domain/migration_priority_matrix.md` |
 
-### INPUT (Karo input, Phase 0 execution)
+### INPUT（Phase 0 実施時）
 
-| Item | Format | Description |
+| 項目 | 形式 | 説明 |
 |------|------|------|
-| **Scope definition document** | Markdown | Includes [decoding target] [target repositories] [investigation target tables] [investigation target APIs] [scope boundary] |
-| **Question list** | List format | Approximately 30 "Fact Finding questions" in priority order, with investigation method for each |
-| **Quality gate definition** | Table / list | Explicitly states completion conditions (80% criterion) and 5 types of rejection conditions |
+| **スコープ定義文書** | Markdown | 【解明対象】【対象リポジトリ】【調査対象テーブル】【調査対象API】【スコープ境界】を含む |
+| **問いのリスト** | リスト形式 | 30 個程度の「Fact Finding 質問」・優先度順・各問いの調査手法記載 |
+| **品質ゲート定義** | テーブル / リスト | 完了条件（80% 基準）・差し戻し条件 5 種類を明示 |
 
 ---
 
-## Version History
+## バージョン履歴
 
-| Date | Version | Changes |
+| 日付 | Version | 変更内容 |
 |------|:-------:|---------|
-| 2026-06-01 | 1.0 | Initial creation. Separated quality checklists, team composition templates, and I/O specification details from SKILL.md |
+| 2026-06-01 | 1.0 | 初版作成。SKILL.md から品質チェックリスト・チーム編成・I/O仕様詳細を分離 |

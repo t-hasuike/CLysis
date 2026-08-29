@@ -1,54 +1,54 @@
-# Phase 2 Detailed Procedures -- Analysis (Ashigaru Second Phase)
+# Phase 2 詳細手順 — 分析
 
-> **Created**: 2026-06-01
+> **作成日**: 2026-06-01
 
-Structures and integrates individual facts extracted in Phase 1. Records existing behavior as "the promise of the current implementation" (situation assessment, not modification proposals).
+Phase 1 で抽出した個別の事実を、構造化・統合する。既存挙動を「現在の実装の約束」として記録する（修正提案ではなく、状態把握）。
 
-## 2.1 Structuring Findings (4 Perspectives)
+## 2.1 発見物の構造化（4つの視点）
 
-Structure the facts individually recorded in Phase 1 from the following 4 perspectives.
+Phase 1 で個別に記録した事実を、以下の4つの視点で構造化する。
 
-**Perspective 1: Data flow diagram**
-- Create an overall flow diagram (text-based) from input to output
-- For each step, include "filepath:line-number", "database table", and "external API"
+**視点1: データフロー図**
+- 入力から出力までの全体フロー図（text-based）を作成
+- 各ステップに対し「ファイルパス:行番号」「データベーステーブル」「外部 API」を併記
 
-**Perspective 2: Table operation map**
-- Record how each table is operated "when, by whom, and how": organize operation sources and timing for INSERT / UPDATE / DELETE / SELECT in a table
-- Soft-delete check column is also required. For each row, explicitly state "is this table soft-deleted?"
+**視点2: テーブル操作マップ**
+- 各テーブルが「いつ・誰から・どのように」操作されるかを記録：INSERT / UPDATE / DELETE / SELECT の操作元・タイミングをテーブルで整理
+- 論理削除チェック欄も必須。各行で「このテーブルは論理削除されるか、条件は付いているか」を明記
 
-**Perspective 3: Error handling and edge cases**
-- Record error behavior and abnormal flow behavior
-- List behavior for each scenario such as payment failure, timeout, and network failure
+**視点3: エラーハンドリング・エッジケース**
+- エラーが発生した場合・異常系の挙動を記録
+- 決済失敗・タイムアウト・ネットワーク障害等のシナリオ別に動作を列挙
 
-**Perspective 4: Recording existing behavior as "the current promise"**
-- List the constraints and assumptions created by the current implementation
-- Write in the form "multiple POSTs to /api/order within the same session by the same user are allowed"
+**視点4: 既存挙動の「現在の約束」としての記録**
+- 現在の実装が作っている制約・前提を列挙
+- 「同一ユーザーが同一セッション内で複数回の POST /api/order は許可される」のような形式で記載
 
-## 2.2 Additional Investigation Judgment (Return to Phase 1 when new questions arise. Maximum 3 cycles recommended)
+## 2.2 追加調査の判断（新問が出たら Phase 1 に戻る。最大3サイクル推奨）
 
-It is not unusual for "new questions not yet understood" to emerge during Phase 2 analysis.
+Phase 2 分析中に「まだ分かっていない新しい問い」が出ることは珍しくない。
 
-**Criteria for returning (re-execute Phase 1)**:
-1. Uninvestigated item within scope
-2. Essential for resolving contradiction
-3. Suspected hidden path
-4. Unknown details of external integration
+**戻る（Phase 1 再実行）判定基準**:
+1. スコープ内なのに未調査
+2. 矛盾の解消に必須
+3. 隠れた経路の疑い
+4. 外部連携の詳細が不明
 
-**Criteria for not returning (proceed as-is)**:
-1. Out of scope
-2. 80% criterion is satisfied
-3. Task for the next cycle
+**戻らない（そのまま先へ）判定基準**:
+1. スコープ外
+2. 80% 基準で十分
+3. 次サイクルの課題
 
-**Cycle limit (maximum 3 cycles recommended)**:
-- Cycle 1: Phase 1 first pass -> Phase 2 analysis
-- Cycle 2: Phase 1 additional digging -> Phase 2 integration
-- Cycle 3: Phase 1 final digging -> Phase 2 completion
-- 4 or more cycles are not recommended
+**サイクル上限（最大3サイクル推奨）**:
+- 1 サイクル目: Phase 1 初回 -> Phase 2 分析
+- 2 サイクル目: Phase 1 追加掘削 -> Phase 2 統合
+- 3 サイクル目: Phase 1 最終掘削 -> Phase 2 完成
+- 4 サイクル以上は推奨しない
 
 ---
 
-## Version History
+## バージョン履歴
 
-| Date | Version | Changes |
+| 日付 | Version | 変更内容 |
 |------|:-------:|---------|
-| 2026-06-01 | 1.0 | Initial creation. Separated Phase 2 details from SKILL.md |
+| 2026-06-01 | 1.0 | 初版作成。SKILL.md から Phase 2 詳細を分離 |

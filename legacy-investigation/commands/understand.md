@@ -1,5 +1,5 @@
 ---
-description: Map unfamiliar code — understand how a feature works, its dependencies, and data flow before making changes. Execute the project-guide -> current-spec skill chain.
+description: Map unfamiliar code — understand how a feature works, its dependencies, and data flow before making changes. Execute the context-inject -> current-spec skill chain.
 argument-hint: "<feature or process name to understand>"
 ---
 
@@ -13,7 +13,7 @@ A workflow for systematically executing specification understanding and code rea
 
 ### Step 1: Get Reference Guide
 
-Apply **project-guide** skill:
+Apply **context-inject** skill:
 
 - Identify the document reference order needed for investigation and analysis
 

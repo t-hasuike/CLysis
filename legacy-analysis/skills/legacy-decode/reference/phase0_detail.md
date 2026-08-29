@@ -1,95 +1,107 @@
-# Phase 0 Detailed Procedures -- Decoding Plan (Karo Phase)
+# Phase 0 詳細手順 — 解明計画
 
-> **Created**: 2026-06-01
-> **Target**: Detailed procedures for Phase 0 (planning performed by Karo)
+> **作成日**: 2026-06-01
+> **対象**: Phase 0（計画立案）の詳細手順
 
-Phase performed by Karo. For one blackbox decoding task, confirms the scope, decomposes the investigation plan, and pre-defines quality gates.
+1つのブラックボックス解明タスクに対し、スコープを確定し、調査計画を分解し、品質ゲートを事前定義する。
 
-## 0.1 Target Selection (Migration Priority Matrix Input Criteria)
+## 0.1 解明対象の選定（移行優先度マトリクス入力基準）
 
-When selecting a decoding target, use the following as judgment criteria:
+解明対象を選ぶ際は、以下を判定基準とする:
 
-**Appropriate targets**:
-- Features where current code behavior is unclear. Cases where there is a discrepancy between specs and code, or implementation intent is opaque.
-- Areas where responsibility allocation across multiple repositories is unclear. Example: direct DB access between services, 5-service event-driven processing in complex multi-service architectures.
-- Things hypothesized as technical debt, but where "what specifically is the debt" and "to what degree" are unconfirmed.
+**適切な対象**:
+- 現在のコードの挙動が不明確な機能。仕様書とコードに乖離があるか、実装の意図が不透明なもの。
+- 複数リポジトリにまたがる責務分担が不明確な領域。例：共有 DB 経由のリポジトリ間連携、複数サービス間のイベント駆動。
+- 技術的負債として仮説立てされているが、具体的に「何が負債か」「どの程度か」が未確定なもの。
 
-**Targets to avoid**:
-- Features where reverse-engineered specs already exist and knowledge is already aggregated in knowledge/. In that case, reference only is sufficient.
-- Small-scale features that are self-contained within one service. If scope is too small, cost does not justify running through Phase 0-4. Target "2-4 hours of investigation" as a guideline.
-- Pure "knowledge confirmation" purposes where no changes are planned for currently running features. Cases where time until knowledge generates value is too long.
+**避けるべき対象**:
+- 既に逆生成仕様書が存在し、知見が knowledge/ に集約済みのもの。その場合は参照のみで sufficient。
+- 1つのサービス内で完結した小規模機能。スコープが小さすぎると、Phase 0-4 を回すコストに見合わない。目安として「調査期間 2-4時間相当」が望ましい。
+- 現在稼働中で変更予定のない、単なる「知識確認」目的。知見が価値を生むまでの期間が長すぎるもの。
 
-## 0.2 Scope Definition (Defining the Range Covered in One Cycle)
+## 0.2 スコープの確定（1サイクルで扱う範囲の定義）
 
-Karo explicitly defines the following:
+以下を明示的に定義する:
 
-**Three elements of scope**:
+**スコープの三要素**:
 
-1. **Target repositories**: Separate the main investigation target and related repositories to be read for reference. Explicitly indicate "primary", "reference", and "out of scope" for each.
-2. **Target features**: Identify "what to decode" by business process unit or API endpoint unit. Example: Not "PR3.3 purchase/order flow overall" but "operation of [specific table] around [specific endpoint]". Narrow the granularity to a scale that can be dug in "one session (2-4 hours)".
-3. **Table, API, and external integration boundaries**: Draw boundary lines for "where investigation stops." Example: "Details of authentication are out of scope" / "Image storage logic is within scope".
+1. **対象リポジトリ**: 主要調査対象（中核リポジトリ）と、参考のため読み込む関連リポジトリ（呼び出し側）を分ける。「主要」「参考」「スコープ外」の3区分を明示。
+2. **対象機能**: 「何を解明するか」を、ビジネスプロセス単位または API エンドポイント単位で特定。例: 「PR3.3 購入・注文フロー全体」ではなく「`POST /api/order` エンドポイント周辺の order_info, orderphoto テーブル操作」。粒度は「1セッション（2-4時間）で掘削できる」スケールに絞る。
+3. **テーブル・API・外部連携の境界**: 「どこから先は調査対象外か」を境界線として引く。例: 「Cognito 認証の詳細は調査対象外」「S3 への画像配置ロジックはスコープに含める」。
 
-**Minimum format for scope definition document**:
+**スコープ定義文書の最小フォーマット**:
 ```
-[Decoding target] [feature name / API name / domain name]
-[Target repositories]
-  - Primary: [repository name]
-  - Reference: [repository name]
-[Investigation target tables] [table name 1, table name 2, ...]
-[Investigation target APIs] [endpoint 1, endpoint 2, ...]
-[Scope boundary] [items explicitly stated as "not investigated beyond this point"]
+【解明対象】 [機能名・API名・ドメイン名]
+【対象リポジトリ】 
+  - 主要: [リポジトリ名]
+  - 参考: [リポジトリ名]
+【調査対象テーブル】 [テーブル名 1, テーブル名 2, ...]
+【調査対象 API】 [エンドポイント 1, エンドポイント 2, ...]
+【スコープ境界】 [「この先は調査しない」と明示する項目]
 ```
 
-## 0.3 Investigation Plan Creation (Question List, Method Selection)
+## 0.3 調査計画の作成（問いのリスト・手法の選定）
 
-Karo receives scope and decomposes the following:
+スコープを受けて、以下を分解する:
 
-**Question decomposition (Fact Finding question list)**:
+**問いの分解（Fact Finding 質問リスト）**:
 
-For the decoding target, enumerate approximately 30 questions in priority order (the following types):
+解明対象に対して、以下タイプの問いを全 30 個程度列挙する（優先度順）:
 
-- **Data flow questions**: "From input A passed to function X, through what tables does it pass before reaching output Z?" "What is validated at each step?"
-- **Boundary questions**: "In direct DB operations between services, what rules govern synchronization success/failure?" "Is synchronization between batches and APIs guaranteed?"
-- **External integration questions**: "On API call failure to external payment provider, what retry logic runs?" "When and by whom is image storage performed?"
-- **Hidden side effect questions**: "What side effects such as email sending, PDF output, SFTP transfer occur beyond DB updates?"
-- **Error handling questions**: "What error path is taken when each operation fails?" "Is rollback or retry performed?"
+- **データフロー型の問い**: 「入力 A が関数 X に渡されてから、出力 Z に至るまで、どのテーブルを経由するか？」「各ステップで何が検証されるか？」
+- **境界型の問い**: 「ec -> core への DB 共有操作で、どのようなルールで同期が成功 / 失敗するか？」「バッチと API の同期は保証されているか？」
+- **外部連携型の問い**: 「決済プロバイダーへの API 呼び出し失敗時、どのレトライロジックが動くか？」「S3 への画像配置はいつ、誰が行うか？」
+- **隠れた副作用型の問い**: 「メール送信・PDF 出力・SFTP 転送など、DB 更新以外にどのような副作用が発生するか？」
+- **エラーハンドリング型の問い**: 「各操作が失敗した場合、どのエラー経路を通るか？」「ロールバック・リトライが行われるか？」
 
-**Method selection**:
+**手法の選定**:
 
-Select one of the following for each question:
+各問いに対して以下のいずれかを選ぶ:
 
-- **Serena symbol search**: Identify entry point from function name or class name. Perform first.
-- **Grep**: Cross-file search by keyword (table name, function name). Get line numbers with `grep -rn`.
-- **Call Hierarchy**: Trace function call chains. Use IDE symbol functionality (Serena).
-- **DB schema check**: Read constraints, indexes, and FKs from actual PostgreSQL schema.
-- **Code execution / Log**: Obtain operation logs in local dev or staging environment.
-- **Domain knowledge reference**: Reference existing domain spec documents in knowledge/ (PR3 flow, etc.). Avoid duplicate investigation.
+- **Serena シンボル検索**: 関数名・クラス名から entry point を特定。最初に実施する。
+- **Grep**: キーワード（テーブル名・関数名）で複数ファイルを横断。grep -rn で行番号も取得。
+- **Call Hierarchy**: 関数の呼び出しチェーンを追跡。IDE シンボル機能（Serena）を活用。
+- **DB スキーマ確認**: PostgreSQL の実スキーマから制約・インデックス・FK を読む。
+- **コード実行・Log**: ローカル開発環境または staging で動作ログを取得。
+- **ドメイン知識参照**: knowledge/ の既存ドメイン仕様書（PR3 フロー等）を参照。重複調査を避ける。
 
-## 0.4 Quality Gate Pre-definition (Rejection Conditions and Completion Conditions)
+## 0.4 品質ゲートの事前定義（差し戻し条件・完了条件）
 
-Karo defines "what is sufficient" before digging begins. This becomes the judgment criteria for Metsuke's Phase 3 audit.
+掘削開始前に「何が足りたら十分か」を定義する。Phase 3 の独立監査（doc-reviewer）の判定基準になる。
 
-**Completion conditions (criteria for sufficiency)**:
+**完了条件（十分の基準）**:
 
-Of the approximately 30 questions listed by Karo, **80% or more must be answerable**.
+Phase 0 でリストアップした 30 個程度の問いのうち、**80% 以上に回答できていること**。
 
-- "Perfectly answering all questions" is not realistic. Instead, "all of the top 20 most important questions + approximately 50% of the rest" is the target.
-- Answer quality means recording "code line number + citation" as a set. Inference alone does not count.
+- 「全問いに完璧に回答」は現実的でない。代わり「最重要問い（トップ 20 個）の全て + その他の 50% 程度」が目安。
+- 回答の質は「コード行番号 + 引用」をセットで記録したもの。推測のみはカウントしない。
 
-**Rejection conditions (events judged as insufficient)**:
+**差し戻し条件（不足と判定される事象）**:
 
-If any of the following apply, Phase 3 Metsuke rejects back to Phase 1:
+以下のいずれかに該当する場合、Phase 3 の doc-reviewer は Phase 1 に差し戻す:
 
-1. **Answer rate below 80%**: More than 20% of the listed questions are in an "uninvestigated" or "no results" state.
-2. **Insufficient evidence**: There is a finding that "table X is operated," but details of "which code line" and "under what constraints" are unclear.
-3. **Contradiction detected**: Multiple investigation results conflict. Example: "API A requires authentication" is documented, but the code has no authentication check.
-4. **Hidden outputs undiscovered**: Side effects such as S3 / SFTP / email that are "within scope but completely overlooked."
-5. **Missing soft-delete check**: Your project's required convention. If "this table has X records" is written without considering the soft-delete flag, it is subject to rejection. (See your project's coding conventions guide for the specific convention used.)
+1. **回答率が 80% 未満**: リストアップした問いの 20% 以上が「未調査」「調査結果なし」の状態。
+2. **根拠不足**: 「テーブル X を操作する」という発見があるが、「どのコード行で」「どのような制約下で」という詳細が不明確。
+3. **矛盾検出**: 複数の調査結果が食い違う。例：「API A は Cognito 認証が必須」と記載されているが、コード上は認証チェックがない。
+4. **隠れた出力の未発見**: S3 / SFTP / メール など、DB 更新以外の副作用が「スコープに含まれるのに、完全に見逃されている」。
+5. **論理削除条件の未チェック**: 対象システムの約束（`CONVENTIONS.md`）。論理削除フラグを考慮せずに「このテーブルには X 件のレコードがある」と記述された場合、差し戻し対象。
+
+**差し戻しの具体化**:
+
+差し戻しと判定した場合、doc-reviewer が具体的な「追加調査指示」を記す。例：
+```
+【差し戻し理由】問い「決済失敗時のリトライ」に回答なし
+【追加指示】
+- PaymentRetry.php の実装全文を Serena で検索
+- retry_count カラムの Max/Min 制約を DB スキーマで確認
+- バッチログで retry 実行の証拠を確認（最近 100 実行分）
+```
 
 ---
 
-## Version History
+## バージョン履歴
 
-| Date | Version | Changes |
+| 日付 | Version | 変更内容 |
 |------|:-------:|---------|
-| 2026-06-01 | 1.0 | Initial creation. Separated Phase 0 details from SKILL.md |
+| 2026-07-07 | 1.1 | §0.4「差し戻しの具体化」例示ブロックを追記 |
+| 2026-06-01 | 1.0 | 初版作成。SKILL.md から Phase 0 詳細を分離 |

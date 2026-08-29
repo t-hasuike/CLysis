@@ -1,426 +1,419 @@
 ---
 name: current-semantic
-description: Create a semantic model of the target business domain. Describe entities, relationships, ubiquitous language, and business rules as business meaning - the single file that developers should open first when working with that domain.
-argument-hint: "[domain-name] [main-table-names] [--db database-name]"
+description: 対象業務ドメインのセマンティックモデルを作成する。エンティティ・関係・ユビキタス言語・業務ルールを業務の意味として記述し、そのドメインを触る開発者が最初に開く1ファイルを作成する。新しい業務ドメインに触れる前、ドメイン用語の認識合わせが必要なとき、テーブル群の業務的意味を整理したいときに使う。
+argument-hint: "[ドメイン名] [主要テーブル名（スペース区切り・複数可）] [--db <物理DB名>]"
 ---
 
-> This is a generic skill from [CLysis](https://github.com/t-hasuike/CLysis).
-> Terminology can be customized via `config/terminology.md`.
+# /current-semantic スキル
 
-# /current-semantic -- Semantic Model Creation Skill
+## 概要
 
-## Overview
+指定された業務ドメインのセマンティックモデル（SEM-XX ファイル）を作成する。
 
-Create a semantic model (SEM-XX file) for the specified business domain.
+**目的の宣言**: このスキルが作るのは「業務の意味を伝えるファイル」である。テーブルの全カラムを羅列するデータディクショナリではない。そのドメインを触る開発者が、業務の意味を理解するために最初に開く1ファイルを作ることが目的である。
 
-**Purpose Declaration**: This skill produces "a file that conveys the meaning of business." It is not a data dictionary listing all table columns. The goal is to create a single file that developers new to this domain should open first in order to understand the business meaning.
+**軸の確認（実行前に必ず自問すること）**:
+1. 「このエンティティはなぜ存在するのか」を説明できているか
+2. 「この値が何を意味するのか」をフラグ表で伝えているか
+3. 「経路（`DOMAIN.md`）ごとにどう違うか」を対比で示しているか
+4. カラムの羅列になっていないか（意味がなければカラムを省略してよい）
+5. テーブルの物理的所在（どのDB）や行数でスコープを決めていないか
 
-**Axes to Confirm Before Execution (Always Self-Check)**:
-1. Can you explain "why does this entity exist?" 
-2. Can you communicate "what does this value mean?" through a flag table?
-3. Can you show "how does this differ across channels/routes?" through comparison?
-4. Are you listing columns (not meaningful), or can you omit meaningless columns?
-5. Are you scoping by table's physical location (database/row count), or by "the range of business concepts that are self-contained?"
-
-## Role Assignment
-
-| Role | Responsibility |
-|------|---|
-| **Leader** | Specify the target domain, delegate to worker, receive deliverable. Do not read code yourself (F002 compliance). |
-| **Planner (karo)** | When handling multiple domains simultaneously: task decomposition and pre-analysis of domain boundaries. |
-| **Worker** | Execute this skill. Investigate code, create semantic model, draft PR to knowledge repository. |
-| **Auditor (metsuke)** | Audit deliverable quality (symbol existence verification, business meaning description check, axis compliance verification). |
-
-> **F002 Compliance**: Leader must not read code yourself. All investigation and creation must be delegated to worker.
-
-## Usage
+## 使い方
 
 ```
-/current-semantic [domain-name] [main-table-names]
+/current-semantic [ドメイン名] [主要テーブル名]
 ```
 
-### Execution Examples
+### 実行例
 
-| Timing | Command |
+| 使用タイミング | 実行コマンド |
 |---------|---------|
-| Organization domain (main tables: organizations, groups) | `/current-semantic organization organizations groups` |
-| Contract domain (main table: contracts) | `/current-semantic contract contracts` |
-| Partner organization domain (multi-database) | `/current-semantic partner-organization --db partnerdb` |
+| 単一 DB のドメイン | `/current-semantic <ドメイン名> <テーブル名> <テーブル名>` |
+| 別の物理 DB にあるドメイン | `/current-semantic <ドメイン名> <テーブル名> --db <物理DB名>` |
 
-## Workflow
+## ワークフロー
 
-### Step 1: Identify Domain Boundaries and Business Concepts
+**根拠ルール（必読）**: 本スキルの全成果物は `.claude/skills/_shared/evidence_rules.md` の3値ステータス（確認済み / 推測 / 未調査）と根拠書式に従うこと。根拠（ファイルパス:行番号）を提示できない項目を「確認済み」にしてはならない。
 
-**Purpose**: Define "what business concepts should developers working with this domain understand?" before listing tables.
+### Step 1: ドメイン境界と業務概念の特定
 
-**Execution**:
-1. Verify existence of domain name and main table names (Bash ls / Glob)
-2. Check domain boundaries against existing SEM files (list SEM-XX files in semantic directory)
-3. Identify management authority and physical database location
-4. Confirm whether channel/path differences exist (do different routes behave differently?)
+**目的**: 「このドメインを触る開発者が理解したい業務概念は何か」を先に定義する。テーブルの列挙から始めない。
 
-**Axis Check (Must Confirm Before Step 1 Completion)**:
-- [ ] Can you state in 1 sentence: "What should the developer of this domain want to know first?"
-- [ ] Are you scoping by "business concept's self-contained range," not "table's physical location?"
-- [ ] If path differences exist, can you explain them as "business model differences," not just "different tables?"
+**実行内容**:
+1. ドメイン名・主要テーブルの実在確認（Bash ls / Glob）
+2. 既存 SEM ファイルとの境界確認（`ls knowledge/domain/semantic/` で SEM-XX 一覧を確認）
+3. 管理主体・物理 DB を特定（`CONVENTIONS.md` §6）
+4. 経路差の有無を確認（`DOMAIN.md` の経路で挙動が異なるか）
 
-**Output**: Step 1 completion report (domain boundary text description, target table list, presence/absence of path differences)
+**軸チェック（Step 1完了前に必ず確認）**:
+- [ ] 「このドメインの開発者が最初に知りたいことは何か」を 1 文で言えるか
+- [ ] スコープを「テーブルの物理的所在」ではなく「業務概念の完結範囲」で決定しているか
+- [ ] 経路差がある場合、経路の違いが業務モデルの違いとして説明できるか
 
----
-
-### Step 2: Code Investigation (Extract Business Meaning)
-
-**Purpose**: Extract "business meaning" from code. Understand not just column names, but "why does this column exist?"
-
-**Execution**:
-1. Investigate Model files (Serena find_symbol or Bash grep)
-   - Collect fillable column list (understand all columns)
-   - Gather constants/Enum definitions (flag values, status values)
-   - Relationships (HasOne, HasMany, BelongsTo) reveal related entities
-   - Scope methods (scope*) expose business rules
-2. Investigate UseCase files (what changes during registration/update flows)
-3. Cross-database cases: Identify cross-system join keys
-   - Record join key AND "the business meaning of that join" (example: `maindb.organizations.org_id = partnerdb.institutions.core_org_id` means "partner-registered organization is auto-reflected in main system's organizations table")
-
-**Full Column Investigation Obligation**:
-- Read ALL columns in fillable, hidden, and casts. Do NOT sample only representative columns.
-- You MAY group together columns with self-evident business meaning (id PK, created_at, generic management columns) as "generic management columns."
-
-**Axis Check (Must Confirm Before Step 2 Completion)**:
-- [ ] Can you explain for each column "why does this column exist?"
-- [ ] Did you extract flag value "meaning" (what the value represents) from constant definitions?
-- [ ] Did you mark columns with non-obvious business meaning as "requires verification?"
-- [ ] If cross-database: Can you explain join key business meaning?
+**出力**: Step 1 完了報告（ドメイン境界の文章説明・対象テーブル一覧・経路差の有無）
 
 ---
 
-### Step 3: Draft Section Outline Using 6-Chapter Structure
+### Step 2: コード調査（業務的意味の抽出）
 
-**Purpose**: Describe business meaning in 6 chapters. Chapter structure follows "developer understanding sequence."
+**目的**: コードから「業務の意味」を抽出する。カラム名の羅列を取得するのではなく、そのカラムが「何のために存在するか」を理解する。
 
-#### Chapter Design Principles
+**実行内容**:
+1. Model ファイルの調査（Serena find_symbol または Bash grep）
+   - fillable カラム一覧の取得（全カラムを把握）
+   - 定数・Enum の収集（フラグ値・ステータス値）
+   - リレーション（HasOne・HasMany・BelongsTo）から関連エンティティを把握
+   - スコープメソッド（scope*）から業務ルールを抽出
+2. UseCase ファイルの調査（登録・更新フローで何が変わるか）
+3. 複数 DB を跨ぐ場合: クロスシステム結合キーの特定
+   - 結合キーと「その結合の業務的意味」を必ず記録すること（例は `CONVENTIONS.md` §6）
 
-Chapter 1 is most critical. After reading it, developers should understand "this domain's business structure."
+**全カラム調査義務**:
+- fillable・hidden・casts の全カラムを Read で確認すること。冒頭サンプリングによる「代表カラムのみ確認」は禁止。
+- ただし、業務的意味が自明なカラム（id PK・created_at 等の汎用管理カラム）は「汎用管理カラム」として一括記述してよい。
 
-| Chapter | Title | Purpose | Writing Axis |
+**軸チェック（Step 2完了前に必ず確認）**:
+- [ ] 各カラムについて「なぜこのカラムが存在するか」を説明できるか
+- [ ] フラグ値の「意味」（値が何を意味するか）を定数定義から取得できたか
+- [ ] 業務的意味が自明でないカラムを「要確認」としてマークしたか
+- [ ] 複数 DB を跨ぐ場合、結合キーの業務的意味を説明できるか
+
+---
+
+### Step 3: 6章構成の下書き作成
+
+**目的**: 業務の意味を6章構成で記述する。章立ては「開発者が業務を理解する順序」に従う。
+
+#### 章の設計指針
+
+第1章（概要）が最重要。読んだ開発者が「このドメインの業務構造」を把握できることを目標とする。
+
+| 章 | タイトル | 目的 | 記述の軸 |
 | :--- | :--- | :--- | :--- |
-| Chapter 1 | Overview | Help reader grasp domain purpose, routes, main entities | Begin with "why does this domain exist?" NOT "list table names" |
-| Chapter 2 | ER Diagram | Visualize entity relationships | Mermaid erDiagram format. Add business meaning to relationship lines |
-| Chapter 3 | Table-by-Table Column Definitions | Explain each table's column business meaning | Always include "business meaning" column. Touch on constants/Enum values here (detail in Chapter 4) |
-| Chapter 4 | Flags & Pattern Tables | Show flag/status value ↔ business meaning mapping | Base format: 3 columns (value, meaning, constant name) |
-| Chapter 5 | Business Pitfalls | Pre-emptively prevent mistakes developers will actually make | Minimum 3 pitfalls required. Attach code evidence to each |
-| Chapter 6 | SQL Samples | Present typical business queries | Each query requires "usage comment." delflag='0' mandatory |
+| 第1章 | 概要 | ドメインの目的・経路・主要エンティティを把握させる | 「なぜこのドメインが存在するか」から書く。テーブル名の羅列から書かない |
+| 第2章 | ER 図 | エンティティ間の関係を視覚化する | erDiagram 形式（mermaid）。関係線に業務的な意味を添える |
+| 第3章 | テーブル別カラム定義 | 各テーブルのカラムの業務的意味を説明する | 「業務的な意味」列を必ず設ける。定数・Enum 値はここで触れる（詳細は第4章） |
+| 第4章 | フラグ・パターン表 | フラグ・ステータスの値と業務的意味の対応を示す | 値・意味・定数名の3列を基本とする |
+| 第5章 | 業務上の落とし穴 | 開発者が実際に踏むミスを事前に防ぐ | 最低3点必須。各落とし穴にコード根拠を付ける |
+| 第6章 | SQL サンプル | 典型的な業務クエリを提示する | 各クエリに「用途コメント」を必須とする。delflag='0' 必須 |
 
-#### Chapter 3 Column Selection Criteria (Column Grain for Section 3)
+#### 第3章の記載粒度基準（カラム選定）
 
-In investigation phase, verify ALL columns (Step 2 obligation). In writing phase, select columns using these criteria.
+調査段階では全カラムを確認すること（Step 2 の全カラム調査義務）。記載段階では業務的意味に基づいて以下の基準でカラムを選定する。
 
-| Category | Column Type | How to Write |
+| 区分 | カラムの種類 | 記載方法 |
 | :--- | :--- | :--- |
-| Must Include | Flag/enum/state columns, foreign keys, business-branch columns | 1 row per column. State "business meaning" explicitly. |
-| Can Group | Generic management columns (id PK, created_at, updated_at, delflag, etc.) | "Generic management columns (id, created_at, updated_at, delflag)" as 1 row |
-| Can Omit | Low-business-meaning columns (mechanical serial numbers, internal counters) | Omit, BUT state the omission fact clearly ("N additional columns exist but business meaning unclear") |
+| 必載 | フラグ・enum・状態カラム / 外部キー / 業務分岐に関与するカラム | カラムごとに1行で「業務的な意味」を記述する |
+| 一括記述可 | 汎用管理カラム（id PK・created_at・updated_at・delflag 等） | 「汎用管理カラム（id, created_at, updated_at, delflag）」として1行にまとめる |
+| 省略可 | 業務的意味が薄いカラム（例: 機械的な通番・内部連番等） | 省略してよいが、省略した場合は「上記以外に N カラム存在（業務的意味なしと判断）」等の省略事実を必ず明記する |
 
-> **Important**: Selection criteria apply only to WRITING. Investigation step (Step 2) must still verify all columns.
+> **注意**: 上記はあくまで記載方法の基準である。調査段階での全カラム確認義務（Step 2 L82-84）は変わらない。「省略可」であっても調査を省いてよいという意味ではない。
 
-#### Path Differences - Symmetric Structure
+#### 経路差がある場合の対称構成
 
-When behavior differs across channels/routes, do NOT aim for symmetric formatting. Aim for accurate business model communication.
+経路（`DOMAIN.md`）で挙動が異なる場合、見出しを揃えることを目的にしない。業務モデルの違いを正確に伝えることを目的とする。
 
-**Principles**:
-- Declare path differences in Chapter 1's comparison table (3-route explanation)
-- In Chapter 3, separate sections for path-specific entity column definitions (3.1 organizations [direct/teacher], 3.2 groups [partner])
-- Shared flags defined once in Chapter 4. Path-specific flags explained in each path section.
-- If path difference is fundamental (example: organizations vs groups entity), don't force artificial symmetry.
+**指針**:
+- 経路差を第1章の対比表（経路の説明テーブル）で先に宣言する
+- 第3章で経路別エンティティのカラム定義を各節に分けて記述する（3.1 [経路Aのテーブル]、3.2 [経路Bのテーブル]）
+- 経路で共通するフラグは第4章で一括定義。経路固有のフラグは各経路の節内で説明する
+- 経路差が業務モデルの根本的な違い（管理エンティティ自体が異なる）である場合、無理に対称化しない
 
-**When Multiple Routes Share One Entity**:
+**同一エンティティ内で経路が分岐する場合**:
 
-When one table serves multiple routes (example: organizations table manages both direct and teacher routes, distinguished by society_contracts.type = 1/2):
+同一テーブルに複数の経路が同居する場合（1 つのエンティティを共有し、種別カラムの値で経路を区別する。具体例は `DOMAIN.md` の経路表）は、以下の規定に従う。
 
-- In table column "business meaning," embed path-specific meanings (example: `type` column's meaning reads "1=direct contract / 2=teacher-plan contract")
-- If business meaning divergence is large, split Chapter 3 section (example: 3.1.1 Direct / 3.1.2 Teacher)
-- Rationale: Direct/Teacher share Society entity; distinguished by SocietyContract type value (full system 3-route explanation in Chapter 1 Section 1.3)
+- 該当カラムの「業務的な意味」列に経路別の意味を併記する（例: 種別カラムの意味欄に「1=[経路A]の契約 / 2=[経路B]の契約」と記述する）
+- 経路による業務的な意味の分岐が大きい場合は、第3章の節を分割する（例: 3.1.1 [経路A] / 3.1.2 [経路B]）
 
-**Cross-Database Cases - Additional Chapter**:
+**複数 DB 跨ぎの場合の追加章**:
 
-When domain spans multiple databases (maindb / partnerdb / correlateddb):
-
-Insert chapter before Chapter 2 ER diagram:
+複数の物理 DB（`CONVENTIONS.md` §6）を跨ぐドメインでは、第2章の ER 図の前に「クロスシステム結合キー」セクションを設ける。
 
 ```
-Chapter 2: Cross-System Join Keys (multi-database only)
-  2.1 Join key list across databases (physical db, table name, join key, business meaning)
-  2.2 ER diagram (including cross-database relationships)
+第2章 クロスシステム結合キー（複数 DB の場合のみ）
+  2.1 DB 間の結合キー一覧（物理 DB・テーブル名・結合キー・業務的意味）
+  2.2 ER 図（DB をまたぐ関係を含む）
 ```
 
-**Axis Check (Must Confirm Before Step 3 Completion)**:
-- [ ] After reading Chapter 1, can a developer explain "this domain's business structure?"
-- [ ] Does Chapter 3's column definition include "business meaning" for all tables?
-- [ ] Does Chapter 4's flag table show value meanings (not just "0/1/2," but "what they mean")?
-- [ ] Are there minimum 3 pitfalls in Chapter 5?
-- [ ] Does Chapter 6's SQL have usage comments?
+**軸チェック（Step 3完了前に必ず確認）**:
+- [ ] 第1章を読んだ開発者が「このドメインの業務構造」を説明できるか
+- [ ] 第3章のカラム定義に「業務的な意味」列が全テーブルにあるか
+- [ ] 第4章のフラグ表に値の意味が書かれているか（「0/1/2」だけでなく「何を意味するか」）
+- [ ] 第5章の落とし穴が最低3点あるか
+- [ ] 第6章の SQL に用途コメントがあるか
 
 ---
 
-### Step 4: Mermaid Verification (T29 Required)
+### Step 4: mermaid 検証（T29 必須）
 
-**Purpose**: Detect ER diagram mermaid syntax errors before draft submission.
+**目的**: ER 図の mermaid 構文エラーを PR 前に検出する。
 
-**Note**: This step is ONLY for mermaid syntax verification. Business quality confirmation is already done in Step 3 axis check.
+**注意**: 本 Step は mermaid 構文の技術検証専用。業務的品質確認は Step 3 軸チェックで完了していること。
 
-**Execution**:
+**実行内容**:
 ```
-mmdc -i [created SEM-XX file] -o /tmp/sem_check.png
+mmdc -i [作成したSEM-XXファイル] -o /tmp/sem_check.png
 ```
 
-**PK/FK Notation Rules** (from PR #148 violation history):
-- Composite PK/FK: `int org_id PK,FK` (comma-separated, no space)
-- Single PK: `int id PK`
-- Single FK: `int organization_id FK`
+**PK/FK 記法ルール**（PR #148 違反歴より）:
+- 複合 PK/FK の場合: `int group_id PK,FK`（カンマ区切り・スペースなし）
+- 単独 PK の場合: `int id PK`
+- 単独 FK の場合: `int society_id FK`
 
-**If errors ≠ 0: Return to Step 3 for correction. Do NOT create PR with errors.**
+**エラー 0件でなければ Step 3 に戻り修正する。エラーがある状態での PR 作成禁止。**
 
-**Axis Check (Must Confirm Before Step 4 Completion)**:
-- [ ] mmdc reports 0 errors?
-- [ ] ER diagram relationship lines accurately represent business relationships (1-1, 1-many, many-many)?
+**軸チェック（Step 4完了前に必ず確認）**:
+- [ ] mmdc コマンドでエラー 0件を確認したか
+- [ ] ER 図の関係線が業務的な関係（1対1・1対多・多対多）を正確に表しているか
 
 ---
 
-### Step 5: Forbidden Term Check & PR Creation
+### Step 5: DLurker 禁止用語チェック・PR 作成
 
-**Purpose**: Prevent prohibited terms from entering knowledge repository (source of truth). Create PR.
+**目的**: DLurker 正本への PR 作成前に禁止用語の混入を防ぎ、PR を作成する。
 
-**Execution**:
-1. Forbidden term check (verify 0 matches):
+**実行内容**:
+1. 禁止用語チェック（0件であることを確認）:
    ```
-   grep -rn "[forbidden-term-1]\|[forbidden-term-2]\|[personal-path]" <repo-clone>/knowledge/domain/semantic/SEM-XX_*.md
+   grep -rn "<禁止用語1>\|<禁止用語2>\|<個人パス>" <DLurkerのclone先>/knowledge/domain/semantic/SEM-XX_*.md
    ```
-2. Git operations (git -C pattern mandatory):
+2. git 操作（git -C パターン必須）:
    ```
-   git -C <repo-clone> checkout -b docs/sem<number>-<domain-name>-domain
-   git -C <repo-clone> add knowledge/domain/semantic/SEM-XX_<domain-name>_domain_model.md
-   git -C <repo-clone> commit -m "docs: SEM-XX <domain-name> semantic model creation"
-   gh pr create --repo owner/knowledge-repo --title "docs: SEM-XX <domain-name> semantic model" --body "..."
+   git -C <DLurkerのclone先> checkout -b docs/sem<番号>-<ドメイン名>-domain
+   git -C <DLurkerのclone先> add knowledge/domain/semantic/SEM-XX_<ドメイン名>_domain_model.md
+   git -C <DLurkerのclone先> commit -m "docs: SEM-XX <ドメイン名> セマンティックモデル作成"
+   gh pr create --repo <owner>/<docs-repo> --title "docs: SEM-XX <ドメイン名> セマンティックモデル" --body "..."
    ```
 
-**Forbidden Comments in Bash**: Do NOT embed # comments in git/gh commands. Describe separately in text.
+**Bash コマンドへの # コメント混入禁止**: git コマンド・gh コマンドには # コメントを含めない。説明は別途テキストで行うこと。
 
-**Axis Check (Must Confirm Before Step 5 Completion)**:
-- [ ] Forbidden term grep shows 0 matches?
-- [ ] PR title and body explain the semantic model's purpose (convey business meaning)?
+**軸チェック（Step 5完了前に必ず確認）**:
+- [ ] 禁止用語 grep が 0件であることを確認したか
+- [ ] PR のタイトルと本文がセマンティックモデルの目的（業務の意味を伝えること）を説明しているか
 
 ---
 
-## Output Format (Chapter Structure Template)
+## 出力フォーマット（章構成テンプレート）
 
-Deliverable file path: `knowledge/domain/semantic/SEM-XX_<domain-name>_domain_model.md`
+成果物のファイルパス: `knowledge/domain/semantic/SEM-XX_<ドメイン名>_domain_model.md`
 
 ```markdown
-# SEM-XX <Domain Name> Semantic Model
+# SEM-XX <ドメイン名> セマンティックモデル
 
-> **Semantic Model Number**: SEM-XX
-> **Domain**: <domain-name>
-> **Created**: YYYY-MM-DD
-> **Accuracy**: Real Code Investigation (<target repositories>)
-> **SSOT**: This file is the single source of truth for SEM-XX concept model, ER diagram, and flag value definitions
+> **セマンティックモデル番号**: SEM-XX
+> **ドメイン**: <ドメイン名（日本語）>
+> **作成日**: YYYY-MM-DD
+> **精度**: 実コード調査（<調査対象リポジトリ>）
+> **SSOT**: 本ファイルは SEM-XX の概念モデル・ER 図・フラグ値定義の正本
 
 ---
 
-## Chapter 1: Overview
+## 第1章 概要
 
-### 1.1 Domain Purpose
+### 1.1 ドメインの目的
 
-[Why does this domain exist in business terms? 1-3 sentences explaining "what concept this is for?" Do NOT start with table names.]
+[このドメインが業務的になぜ存在するか。「何のための概念か」を1〜3文で説明する。テーブル名から書かない。]
 
-### 1.2 [Main Domain Terms (Optional)]
+### 1.2 [主要ドメイン用語（任意）]
 
-[For ubiquitous language (axis 2), state main domain terms (Organization / Group / Party, etc.). Explain each term's business meaning in 1 line. Omit this section if terms are self-evident.]
+[軸2「ユビキタス言語」が要求するため、主要なドメイン用語（`DOMAIN.md` と整合させる）を記述する。用語の業務的意味を1行で説明する形式を推奨。本節が不要な場合（用語が自明な場合）は省略可。]
 
-### 1.3 [If path differences exist] Route-Specific Management Models
+### 1.3 [経路差がある場合] 経路別の管理モデル
 
-| Route | Management Entity | Management Screen | Business Characteristic |
+| 経路 | 管理エンティティ | 管理画面 | 業務的な特徴 |
 | :--- | :--- | :--- | :--- |
-| Direct | [table name] | [management screen] | [business rule unique to this route] |
-| Teacher Plan | [table name] | [management screen] | [business rule unique to this route] |
-| Partner | [table name] | [management screen] | [business rule unique to this route] |
+| [経路A] | [テーブル名] | [管理画面] | [この経路で特有な業務ルール] |
+| [経路B] | [テーブル名] | [管理画面] | [この経路で特有な業務ルール] |
 
-[If no path differences, replace this section with 1.3 Main Entity List]
+[経路の一覧と実装上の対応は `DOMAIN.md` の経路表に従う]
 
-### 1.4 Main Table List
+[経路差がない場合はこの節を省略し、1.3 に主要エンティティ一覧を記述する]
 
-| Table Name | Model File | Role | Physical DB | Management Authority |
+### 1.4 主要テーブル一覧
+
+| テーブル名 | モデルファイル | 役割 | 物理DB | 管理主体 |
 | :--- | :--- | :--- | :--- | :--- |
-| [table name] | [Model.php] | [business role in 1 sentence] | maindb / partnerdb etc | Organization/Partner etc |
+| [テーブル名] | [Model.php] | [業務的な役割を1文で] | [物理DB] | [管理主体] |
 
-**Boundary Exclusion** (SSOT in other SEMs):
-- [table name]: [Why excluded]. See [SEM-XX] for details
+**境界外テーブル**（他 SEM が SSOT）:
+- [テーブル名]: [なぜ境界外か]. 詳細は [SEM-XX] 参照
 
 ---
 
-## Chapter 2: [If cross-database] Cross-System Join Keys
+## 第2章 [複数 DB 跨ぎの場合] クロスシステム結合キー
 
-### 2.1 Join Keys Across Databases
+### 2.1 DB 間の結合キー
 
-| DB A | table.column | DB B | table.column | Business Meaning |
+| DB A | テーブル.カラム | DB B | テーブル.カラム | 業務的な意味 |
 | :--- | :--- | :--- | :--- | :--- |
 
-### 2.2 ER Diagram
+### 2.2 ER 図
 
-[If no cross-database span, this chapter becomes "Chapter 2: ER Diagram" with ER diagram only]
+[複数 DB 跨ぎがない場合は、この章全体を「第2章 ER 図」として ER 図のみを記述する]
 
 ```mermaid
 erDiagram
-    [TableA] {
+    [テーブルA] {
         int id PK
-        int [foreign_key] FK
-        string [column_name]
+        int [外部キー] FK
+        string [カラム名]
     }
-    [TableB] {
-        int [TableA_id] PK,FK
+    [テーブルB] {
+        int [テーブルA_id] PK,FK
     }
-    [TableA] ||--o{ [TableB] : "[business relationship description]"
+    [テーブルA] ||--o{ [テーブルB] : "[業務的な関係の説明]"
 ```
 
 ---
 
-## Chapter 3: Table-by-Table Column Definitions
+## 第3章 テーブル別カラム定義
 
-### 3.1 [Table Name] ([business role in one phrase])
+### 3.1 [テーブル名]（[業務的な役割を一言で]）
 
-[Business role of this table in 1-2 sentences]
+[そのテーブルの業務的な役割を1〜2文で補足する]
 
-| Column | Type | Business Meaning | Source |
-| :--- | :--- | :--- | :--- |
-| id | int PK | [business meaning] | [Model.php L line] |
-| [column name] | [type] | [business meaning. value meaning, what conditions change this, etc] | [source] |
+| カラム | 型 | 業務的な意味 | 確認元 | 状態 |
+| :--- | :--- | :--- | :--- | :--- |
+| id | int PK | [業務的な意味] | [Model.php L行番号] | 確認済み |
+| [カラム名] | [型] | [業務的な意味。値の意味・どんな条件で変わるか等] | [確認元] | 確認済み / 推測 |
 
-**[Notes if needed]**: [logical deletion, timestamp naming convention, etc.]
-
----
-
-## Chapter 4: Flags & Pattern Tables
-
-### 4.1 [Table Name].[Column Name] ([flag's business role in one phrase])
-
-| Value | Business Meaning | Constant Name | Source |
-| :--- | :--- | :--- | :--- |
-| 0 | [meaning] | [CONSTANT_NAME or "no constant"] | [source] |
-| 1 | [meaning] | [CONSTANT_NAME or "no constant"] | [source] |
-
-**Note**: [business pitfall when using this flag]
+**[補足が必要な場合]**: [論理削除・タイムスタンプ命名規則等の特記事項]
 
 ---
 
-## Chapter 5: Business Pitfalls
+## 第4章 フラグ・パターン表
 
-### T-1: [Pitfall Title]
+### 4.1 [テーブル名].[カラム名]（[フラグの業務的な役割を一言で]）
 
-[Pitfall detail. "Why it's a pitfall" and "how to avoid." Attach code evidence (Model.php L line)]
+| 値 | 業務的な意味 | 定数名 | 確認元 | 状態 |
+| :--- | :--- | :--- | :--- | :--- |
+| 0 | [意味] | [CONSTANT_NAME または「定数名なし」] | [確認元] | 確認済み |
+| 1 | [意味] | [CONSTANT_NAME または「定数名なし」] | [確認元] | 確認済み |
 
-| [comparison axis] | [choice A] | [choice B] | Source |
-| :--- | :--- | :--- | :--- |
-
-### T-2: [Next Pitfall]
-
-[Minimum 3 required: T-1, T-2, T-3 mandatory. Additional pitfalls in business importance order]
+**注意**: [フラグ使用時の業務的な注意点]
 
 ---
 
-## Chapter 6: SQL Samples
+## 第5章 業務上の落とし穴
 
-All samples below are raw PostgreSQL. Laravel's Eloquent global scopes are not auto-applied to raw SQL; you MUST manually add `delflag = '0'` for logical deletion tables.
+### T-1: [落とし穴のタイトル]
 
-### SQL-1: [One-phrase usage]
+[落とし穴の詳細説明。「なぜ落とし穴か」「どう避けるか」を記述する。コード根拠（Model.php L行番号）を付ける]
 
-[Usage explanation: why is this query needed?]
+| [比較軸] | [選択肢A] | [選択肢B] | 確認元 | 状態 |
+| :--- | :--- | :--- | :--- | :--- |
+
+### T-2: [次の落とし穴]
+
+[最低3点記述する。T-1〜T-3 は必須。追加は業務的に重要な順に記述する]
+
+---
+
+## 第6章 SQL サンプル
+
+以下はいずれも PostgreSQL 構文の生 SQL。Laravel の Eloquent グローバルスコープは生 SQL に自動適用されないため、`delflag = '0'` を必ず手動で付与する。
+
+### SQL-1: [用途を一言で]
+
+[用途の説明: なぜこのクエリが必要か]
 
 ```sql
 SELECT
-    [column]
-FROM [table]
-WHERE [table].delflag = '0'
-  AND [business condition]
-ORDER BY [table].id ASC;
+    [カラム]
+FROM [テーブル]
+WHERE [テーブル].delflag = '0'
+  AND [業務的な条件]
+ORDER BY [テーブル].id ASC;
 ```
 
 ---
 
-## Related Domains
+## ドキュメント乖離
 
-- [Related SEM-XX files]: [relationship explanation]
+| 既存ドキュメント | 記述内容 | コード上の実際 | 根拠 |
+|---|---|---|---|
+| （乖離なしの場合は「検出なし」と記載） | | | |
 
 ---
 
-## Update History
+## 関連ドメイン
 
-| Date | Content |
+- [関連する SEM-XX ファイルへの相対パス]: [関係の説明]
+
+---
+
+## 更新履歴
+
+| 日付 | 内容 |
 | :--- | :--- |
-| YYYY-MM-DD | Initial creation |
+| YYYY-MM-DD | 初版作成 |
 ```
 
 ---
 
-## Quality Checkpoint (Checklist for Axis Compliance)
+## 品質チェックポイント（軸を守るためのチェックリスト）
 
-Before worker submits deliverable to leader, confirm all items. Submit only when status is "completed."
+成果物を提出する前に、以下の全項目を確認する。「実施」の状態で初めて提出する。
 
-### 6.1 Axis Compliance Check (Most Critical)
+### 6.1 軸の遵守確認（最重要）
 
-| # | Check Item | Verification Method |
+| # | チェック項目 | 確認方法 |
 | --- | --- | --- |
-| 1 | Can developer explain "this domain's business structure" after reading Chapter 1? | Self-check: After reading Chapter 1, can you explain "why does this entity exist?" |
-| 2 | Is this a column list (data dictionary) rather than business meaning? | Check: Does every table have "business meaning" column? Or is it "table has X columns"? |
-| 3 | Is ubiquitous language (business terminology) defined? | Check: Is Chapter 1 Section 1.2 present, OR is business terminology embedded in Chapter 3's column descriptions? |
-| 4 | Are business rules stated? | Check: Are flag conditionals, state transitions, must-have conditions in Chapter 4 & 5? |
-| 5 | Are path differences shown as business model differences? | Check: Do direct/teacher/partner differences show "business meaning difference" not just "different tables?" |
-| 6 | Is scope determined by business concept completeness, not table physical location? | Self-check: "This table is in maindb so it's in scope" - if you thought this, you failed. Decide by "are business concepts self-contained?" |
-| 7 | If system integration exists, is business meaning explained? | Check: Do cross-database join keys include "business meaning" explanation? |
+| 1 | 第1章を読んだ開発者が「このドメインの業務構造」を説明できるか | 自問: 1章を読んだ後に「このエンティティはなぜ存在するか」を説明できるか |
+| 2 | カラムの羅列（データディクショナリ）になっていないか | 確認: 全テーブルの全カラムに「業務的な意味」列があるか。「〜のカラム」という説明になっていないか |
+| 3 | ユビキタス言語（業務用語）が定義されているか | 確認: 第1章の 1.2 節に主要ドメイン用語の定義があるか、または第3章のカラム説明内に業務用語の定義が含まれているか |
+| 4 | 業務ルールが記述されているか | 確認: フラグの条件分岐・状態遷移・必須条件が第4章・第5章に記述されているか |
+| 5 | 経路差が業務モデルの違いとして対比されているか | 確認: 経路（`DOMAIN.md`）の違いが「業務的な意味の違い」として説明されているか。単なる「テーブルが違う」という記述になっていないか |
+| 6 | スコープをテーブルの物理的所在や行数で決めていないか | 自問: 「このテーブルはこの DB にあるからスコープ内」という判断をしていないか。「業務概念が完結して理解できるか」で判断しているか |
+| 7 | システム間連携がある場合、その業務的意味を説明しているか | 確認: 複数 DB 跨ぎの結合キーに「業務的な意味」が記述されているか |
 
-### 6.2 Technical Quality Check
+### 6.2 技術的な品質確認
 
-| # | Check Item | Verification Method |
+| # | チェック項目 | 確認方法 |
 | --- | --- | --- |
-| 8 | Did you actually verify all columns (not sample)? | Check: Is there evidence of reading ALL fillable/hidden/casts? |
-| 9 | Did you verify flag values from actual code? | Check: Is there evidence of reading constants from Model.php? |
-| 10 | Is mermaid PK,FK notation correct? | Check: Is it `PK,FK` (comma, no space)? |
-| 11 | Did mmdc verification show 0 errors? | Check: Is mmdc command result (0 errors) included in report? |
-| 12 | Are forbidden terms 0 count? | Check: Is grep result (0 matches) included in report? |
-| 13 | Are minimum 3 pitfalls in Chapter 5? | Check: T-1, T-2, T-3 all written? |
-| 14 | Do Chapter 6 SQLs have usage comments? | Check: Each SQL has "usage:" in explanatory comment? |
-| 15 | Do Chapter 6 SQLs include delflag='0'? | Check: All logical-deletion tables have manual `delflag = '0'` condition? |
-| 16 | If columns omitted, is omission fact stated? | Check: If business-meaning-weak columns skipped, is note like "N additional columns present but business meaning unclear?" |
-| 17 | If multiple routes share one table, are meanings route-specific? | Check: When type=1/2 distinguishes routes, does "business meaning" column show "1=XXX / 2=XXX" format? |
+| 8 | 全カラムを実際に確認したか（冒頭サンプリング禁止） | 確認: fillable・hidden・casts の全カラムを Read で確認した証跡があるか |
+| 9 | フラグ値の定義を実コードから確認したか | 確認: 定数定義（Model.php の const）から値を確認した証跡があるか |
+| 10 | mermaid の PK,FK 記法が正しいか | 確認: `PK,FK`（カンマ区切り・スペースなし）になっているか |
+| 11 | mmdc 検証でエラー 0件を確認したか | 確認: mmdc コマンドの実行結果をそのまま報告に含めたか |
+| 12 | DLurker 禁止用語が 0件であることを確認したか | 確認: grep コマンドの実行結果（0件）を報告に含めたか |
+| 13 | 第5章の落とし穴が最低3点あるか | 確認: T-1・T-2・T-3 が全て記述されているか |
+| 14 | 第6章の SQL に用途コメントがあるか | 確認: 各 SQL に「用途:」を含む説明がコメントとして付いているか |
+| 15 | 第6章の SQL に delflag='0' 条件が含まれているか | 確認: 論理削除テーブルの全 SQL で `delflag = '0'` を手動付与しているか |
+| 16 | 業務的意味が薄いカラムを省略した場合、省略事実を明記しているか | 確認: 省略した場合は「上記以外に N カラム存在（業務的意味なしと判断）」等の記述があるか（Step 3 カラム選定基準参照） |
+| 17 | 同一テーブル内に複数経路が同居する場合、経路別の業務的意味を併記しているか | 確認: type 等のフラグで経路が分かれる場合、「業務的な意味」列に「1=〇〇 / 2=〇〇」の形式で値別の意味を記述しているか |
 
 ---
 
-## I/O Specification
+## I/O仕様
 
 ### INPUT
 
-| Type | Content | Required/Optional | Example |
-|------|---------|-------------------|---------|
-| Domain Name | Target business domain name | Required | `organization`, `contract` |
-| Main Table Names | Core table names (multiple allowed) | Required | `organizations groups` |
-| --db Option | Target database (specify if multi-database) | Optional | `--db partnerdb` |
-| SEM Number | Pre-assigned number | Optional | `01`, `10` |
+| 種別 | 内容 | 必須/任意 | 例 |
+|------|------|-----------|-----|
+| ドメイン名 | 対象業務ドメインの名前 | 必須 | `organization`, `contract` |
+| 主要テーブル名 | 中核となるテーブル名（複数可） | 必須 | `<テーブル名> <テーブル名>` |
+| --db オプション | 対象の物理 DB（複数 DB 跨ぎの場合に指定。名前は `CONVENTIONS.md` §6） | 任意 | `--db <物理DB名>` |
+| SEM 番号 | 採番済みの番号（メインセッションが割り当て） | 任意 | `01`, `10` |
 
 ### OUTPUT
 
-| Type | Format | Destination |
-|------|--------|-------------|
-| Semantic Model | 6-chapter Markdown (ER diagram, column defs, flag tables, pitfalls, SQL samples) | Knowledge repository `knowledge/domain/semantic/SEM-XX_<domain-name>_domain_model.md` |
-| Work Report | Command execution & verification results | stdout (report to leader) |
+| 種別 | 形式 | 出力先 |
+|------|------|--------|
+| セマンティックモデル | 6章構成 Markdown（ER 図・カラム定義・フラグ表・落とし穴・SQL サンプル） | DLurker の `knowledge/domain/semantic/SEM-XX_<ドメイン名>_domain_model.md` |
+| 作業報告 | 実行コマンド・確認結果を含む完了報告 | stdout（報告） |
 
-### Prerequisites
+### 前提条件
 
-- Serena MCP is running
-- Knowledge repository clone is up-to-date (`git -C /path/to/repo pull origin main`)
-- Knowledge repository clone is on main branch (no work branches present)
+- Serena MCP が起動していること
+- DLurker clone が最新化されていること（`git -C /path/to/DLurker pull origin main`）
+- DLurker clone が main ブランチにあること（作業ブランチが残っていないこと）
 
-### Downstream Skills (Pipeline)
+### 後続スキル（パイプライン）
 
-| Skill | Condition | Instruction |
-|--------|---------|----------|
-| `/doc-check` | After SEM-XX PR merges | Leader proposes semantic model alignment verification |
+| スキル | 条件 | 命令 |
+|--------|------|------|
+| `/doc-check` | SEM-XX PR マージ後 | CLAUDE.md のスキル一覧との整合性確認をオーナーに提案する |
 
-> **Fallback**: If mmdc unavailable, report to leader and request manual review. Do NOT create PR without mmdc confirmation.
+> **フォールバック**: mmdc コマンドが使用できない場合は、報告して手動レビューを依頼する。PR 作成は mmdc 確認後にのみ行う。

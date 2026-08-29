@@ -1,6 +1,12 @@
 {
   "name": "legacy-analysis",
-  "description": "Analysis and planning skills for legacy systems: impact analysis, system overview diagrams (DFD, I/O interfaces).",
-  "version": "1.0.0",
-  "skills": ["change-impact", "current-legacy", "current-distortion", "current-prd", "current-semantic"]
+  "description": "Analysis and planning skills for legacy systems: impact analysis, legacy decoding workflow, distortion detection, semantic modeling, and cross-step gap detection.",
+  "version": "1.1.0",
+  "skills": [
+    "change-impact",
+    "cross-step-gap",
+    "current-distortion",
+    "current-semantic",
+    "legacy-decode"
+  ]
 }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "CLysis",
-  "version": "1.0.0",
-  "description": "AI-powered framework for understanding, analyzing, and modernizing legacy systems. 13 domain-specific skills and 7 chained workflows across 5 plugins — from investigation to analysis, execution, knowledge management, and process improvement.",
+  "version": "1.1.0",
+  "description": "AI-powered framework for understanding, analyzing, and modernizing legacy systems. 14 domain-specific skills and 7 chained workflows across 5 plugins — from investigation to analysis, execution, knowledge management, and process improvement.",
   "owner": {
     "name": "t-hasuike",
     "url": "https://github.com/t-hasuike/CLysis"

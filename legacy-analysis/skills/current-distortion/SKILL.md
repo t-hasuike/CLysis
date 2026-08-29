@@ -1,106 +1,104 @@
 ---
 name: current-distortion
-description: Distortion Analysis - Detect code distortion patterns and organize findings in Part A/B/C framework
-argument-hint: "[repository-name] [target-area]"
+description: コードの歪みパターン（責務の混在・不自然な依存・場当たり修正の痕跡など）を検出し、Part A/B/C 形式の歪み分析レポートに整理する。リファクタリング前の現状把握、技術的負債の棚卸し、「このコードなんか変」という違和感の言語化が必要なときに使う。
+argument-hint: "[リポジトリ名] [対象領域]"
 ---
 
-> This is a generic skill from [CLysis](https://github.com/t-hasuike/CLysis).
-> Terminology can be customized via `config/terminology.md`.
+# /current-distortion -- 歪み分析スキル
 
-# /current-distortion -- Distortion Analysis Skill
+## 概要
 
-## Overview
+レガシーコードに潜む「歪み」を体系的に検出し、3つの視座（ビジネスプロセス起点・根本原因起点・修正インパクト起点）と可視化で整理するスキル。検出対象の歪みパターン（A-F）と問題パターン（P1-P11）は「スコープ」セクションを参照。
 
-Systematically detect "distortions" (validation gaps, implicit dependencies, type comparison traps, race conditions, etc.) lurking in legacy code and organize findings from three perspectives (business process-driven, root cause-driven, and remediation-impact-driven). This skill produces structured, actionable reports with risk classification via a 2-axis framework: **5 Root Cause Axes (A-E)** and **6 Symptom Patterns (DR1-DR6)**.
+**設計思想**: 「リスクを検出する」->「3つの視座で整理する」（出力中心の2Phase構成）。歪み調査は独立した成果物を持たず、Part A/B/C の中に自然に含まれるリスク検出手法の一つとして位置づける。
 
-**Design Philosophy**: "Detect risks" then "Organize from 3 perspectives" (output-centric 2-Phase design). Distortion investigation does not produce standalone artifacts; instead, risks are naturally embedded within the Part A/B/C output.
+## スコープ
 
-See `config/terminology.md` for term customization.
+### 対象
+- 対象システムの実コードに存在する問題
+- 複数リポジトリにまたがる横断的な問題（P7-P10）
+- 対象の技術スタック固有の構造的歪み（P1-P6。約束は `CONVENTIONS.md`）
+- データ連携時のコンテキスト消失（P11）
 
-## Scope
+### 対象外
+- 仮想的・汎用的なアンチパターン（SOLID原則違反の網羅的チェック等）
+- セキュリティ脆弱性の網羅的監査（-> `/review-code` で対応）
+- パフォーマンス最適化（-> 別途調査として実施）
+- ビジネス仕様変更を必要とする問題（-> オーナーの意思決定が先行）
+- 運用の属人化・知識喪失（-> knowledge/整備・ドキュメント化で対応。current-distortionの範囲外）
 
-### Target
-- Real-world problems existing in codebase across multiple repositories
-- Cross-repository problems spanning service boundaries (P7-P11)
-- Structural and logical distortions affecting data integrity, control flow, and system boundaries
-- Root causes spanning validation gaps (A), type/value mismatches (B), logic gaps (C), architectural flaws (D), and security issues (E)
-- All 6 symptom patterns (DR1-DR6): data corruption, crashes, missing checks, inconsistencies, data loss, cross-system divergence
+## 役割
 
-### Out of Scope
-- Hypothetical/generic anti-patterns (comprehensive SOLID violations, etc.)
-- Security vulnerability audits (handled by `/review-code`)
-- Performance optimization (separate investigation)
-- Problems requiring business specification changes (requires human decision first)
-- Operational knowledge loss (addressed via documentation and knowledge management)
+**分析**: コードベースの歪みパターンを領域単位で検出し、Part A/B/C形式で体系的に整理する。
 
----
-
-## Target
+## 調査対象
 
 $ARGUMENTS
 
-## Usage
+## 使い方
 
-### Command Syntax
+### コマンド構文
 
 ```
-/current-distortion [repository-name] [target-area]
-/current-distortion Phase 1 [repository-name] [target-area]
+/current-distortion [リポジトリ名] [対象領域]
+/current-distortion Phase 1 [リポジトリ名] [対象領域]
 /current-distortion Phase 2
 ```
 
-### Examples
+### 使用例
 
 ```
-# Default (all-in-one: Phase 1 -> Phase 2 in sequence)
-/current-distortion your-ec-repo checkout-flow
-/current-distortion your-backend-repo order-delivery
+# デフォルト（一括実行: Phase 1 -> Phase 2 を連続実行）
+/current-distortion <リポジトリ名> レジフロー
+/current-distortion <リポジトリ名> 注文・配送
 
-# Step-by-step execution (explicit Phase)
-/current-distortion Phase 1 your-backend-repo order-delivery
+# 段階的実行（明示指定）
+/current-distortion Phase 1 <リポジトリ名> 注文・配送
 /current-distortion Phase 2
 
-# Discussion integration
-/current-distortion your-ec-repo checkout-flow --discussion 42
+# Discussion連携
+/current-distortion <リポジトリ名> レジフロー --discussion 42
 ```
 
-When Phase is omitted, it runs as all-in-one (All). Step-by-step execution requires explicit Phase specification.
+Phase を省略した場合は一括実行（All）扱い。段階的実行は明示的に指定する場合のみ。
 
 ---
 
-## Execution Flow
+## 実行フロー
 
 ```
-Phase omitted (default): Phase 1 -> Leader integration -> Phase 2 (all-in-one)
-Phase 1 only: Risk collection -> Leader verbally reports count & severity distribution to User
-Phase 2 only: Takes Phase 1 integration results as input -> Creates Part A/B/C
+Phase 省略（デフォルト）: Phase 1 -> 統合 -> Phase 2（一括実行）
+Phase 1 のみ: リスク収集 -> 件数・重大度分布をオーナーに報告
+Phase 2 のみ: Phase 1 の統合結果を入力として Part A/B/C 作成
 ```
 
-### Overall Flow
+### 全体の流れ
 
 ```mermaid
 graph TD
-    subgraph Phase1["Phase 1: Risk Collection (parallel)"]
-        A1["Worker A: Integrate existing investigation results"]
-        A2["Worker B: Flag consistency check gaps"]
-        A3["Worker C: Cross-table consistency"]
-        A4["Worker D: Constant definition vs DB value drift"]
-        A5["Worker E: Incomplete conditional branching"]
-        A6["Worker E2: Concurrency, async, external dependencies"]
+    subgraph Phase1["Phase 1: リスク収集（並列）"]
+        A1["レーンA: 既存調査結果の統合"]
+        A2["レーンB: フラグ整合性チェック漏れ"]
+        A3["レーンC: テーブル間整合性"]
+        A4["レーンD: 定数定義とDB値のズレ"]
+        A5["レーンE: 条件分岐の不完全性"]
+        A6["レーンE2: 並行性・非同期・外部依存"]
     end
 
-    subgraph Merge["Leader: Result integration & deduplication"]
-        M1["Integrated risk list (no file output)"]
+    subgraph Merge["メインセッション: 結果統合・重複排除"]
+        M1["統合リスク一覧（ファイル出力なし）"]
     end
 
-    subgraph Phase2["Phase 2: Part A/B/C Creation (parallel)"]
-        B1["Worker F: Part A (Process-driven)"]
-        B2["Worker G: Part B (Root cause-driven)"]
-        B3["Worker H: Part C (Remediation impact + visualization)"]
+    subgraph Phase2["Phase 2: Part A/B/C 作成（並列）"]
+        B1["レーンF: Part A（プロセス起点）"]
+        B2["レーンG: Part B（根本原因起点）"]
+        B3["レーンH: Part C（修正インパクト起点）+ 可視化"]
     end
 
-    subgraph Output["Final Deliverables"]
-        O1["Integrated report: Part A/B/C"]
+    subgraph Output["最終成果物"]
+        O1["part-a-*.md"]
+        O2["part-b-*.md"]
+        O3["part-c-*.md"]
     end
 
     A1 --> M1
@@ -115,553 +113,314 @@ graph TD
     M1 --> B3
 
     B1 --> O1
-    B2 --> O1
-    B3 --> O1
+    B2 --> O2
+    B3 --> O3
 ```
 
 ---
 
-## Phase 1: Risk Collection
+## Phase 1: リスク収集
 
-### Purpose
+**根拠ルール（必読）**: 本スキルの全成果物は `.claude/skills/_shared/evidence_rules.md` の3値ステータス（確認済み / 推測 / 未調査）と根拠書式に従うこと。根拠（ファイルパス:行番号）を提示できない項目を「確認済み」にしてはならない。
 
-Detect all risks that serve as material for Part A/B/C. Runs integration of existing investigation results and code distortion investigation (4 perspectives) in parallel.
+### 目的
 
-### Worker Formation
+Part A/B/C の材料となる全リスクを検出する。既存調査結果の統合とコード歪み調査（5観点）を同時並列で実行する。
 
-Launch 6 workers in parallel.
+### 調査レーンの編成
 
-| Worker | Agent Type | Assignment | Investigation Content | Pattern Coverage |
-|--------|-----------|------------|----------------------|-----------------|
-| Worker A | investigator | Integrate existing investigation results | Extract and merge known risks from past reports in reports/; deduplicate; preserve source tracking | All patterns |
-| Worker B | investigator | Flag consistency & soft-delete gaps | Implicit shared-flag dependencies, missing logical deletion filters, JOIN condition validation | P1, P4, P11 |
-| Worker C | investigator | Cross-table consistency & conversions | Foreign key constraints, data transformation gaps, format/type divergence between tables | P2, P5, P11 |
-| Worker D | investigator | Constant/Enum definition drift | Mismatch between code constant defs and DB values; hardcoded values; multi-repo divergence | P2, P3 |
-| Worker E | investigator | Type comparison & branching gaps | Type coercion pitfalls, insufficient case handling, missing else/default branches, validation omissions | P3, P6 |
-| Worker E2 | investigator | Concurrency, async, external deps | Idempotency gaps, unreplayable transitions, async state sync issues, external service SPoFs | P7, P8, P9, P10 |
+`investigator` を 6 並列で起動する（各レーンは読み取り専用の調査）。
 
-### Detection Framework: Problem Patterns (P1-P11)
+| レーン | 担当 | 調査内容 | 対応パターン |
+|------|------|---------|-------------|
+| A | 既存調査結果の統合 | reports/ 配下の過去レポートから既知リスクを抽出・統合 | 全パターン |
+| B | フラグ整合性チェック漏れ | 共有フラグの暗黙的依存、論理削除/JOIN条件の欠落 | P1, P4, P11 |
+| C | テーブル間整合性 | 外部キー制約の不在、テーブル間のデータ不整合 | P2, P5, P11 |
+| D | 定数定義とDB値のズレ | Enum/定数の定義とDB格納値の不一致、ハードコード | P2, P3 |
+| E | 条件分岐の不完全性 | PHP型比較の罠、不十分な分岐、バリデーション漏れ | P3, P6 |
+| E2 | 並行性・非同期・外部依存 | 冪等性の欠如、リトライ不能、非同期境界の不整合、外部サービス障害点 | P7, P8, P9, P10 |
 
-Each worker uses these 11 problem patterns as detection criteria:
+### 5観点の調査指針
 
-| ID | Pattern Name | Description | Detection Focus |
-|----|-------------|-------------|----------------|
-| P1 | Implicit shared flag dependency | Multiple processes reference the same flag column/variable with different assumptions | Cross-search references to flag columns/variables. Record "whose/what" flag using Subject-First Rule |
-| P2 | Constant/Enum mismatch | Code constant definitions diverge from DB stored values or differ across repositories | Compare Enum/const declarations with DB initial data and schema; cross-repo comparisons |
-| P3 | Type comparison traps | Language-specific loose comparison pitfalls (PHP `==` vs `===`, missing strict flags in searches) | Loose equality operators, missing strict parameters, switch-case type coercion |
-| P4 | Soft-delete/JOIN condition gaps | Missing logical deletion filters (e.g., soft-delete flags) or incomplete JOIN conditions | SQL queries, ORM scopes, raw queries; search for deleted-record filters |
-| P5 | Implicit value conversion | Unintended type/value conversions during processing affect correctness | Casts, type conversion functions, date/time parsing, encoding/decoding |
-| P6 | Insufficient branching | Missing cases, if-else without else, switch without default, unhandled exceptions | Branch coverage analysis, explicit error handling validation |
-| P7 | Non-idempotent concurrent operations | Concurrent mutations on same resource lack idempotency; collisions cause data inconsistency | Database/file mutation without idempotency guarantees; concurrent request handling without locks |
-| P8 | Unreplayable state transitions | Mid-way processing failure cannot safely retry due to irreversible side effects | External API calls followed by DB updates; SFTP sends before DB updates; message publishing before persistence |
-| P9 | Async boundary gaps | Integrity between sync and async processing not guaranteed; state stuck in intermediate states | Sync request completes before async worker starts; flag updates delayed or not propagated |
-| P10 | External dependency single points of failure | External service dependencies lack redundancy, timeouts, or recovery; messages can be lost | No retry limits, no fallback paths, message loss on service unavailability |
-| P11 | Data context loss | Data loses intent/metadata as it transforms through integration points | Identity/reference loss when external process writes; session context not persisted; type/semantic divergence across boundaries |
+各レーンは以下の11の問題パターン（P1-P11）と6つの歪みパターン（A-F）を検出基準として調査する。
 
-### Classification Framework: 2-Axis Risk Model
+#### 11の問題パターン（P1-P11）
 
-Risk classification uses **two orthogonal axes**: Root Cause (A-E) and Symptom Pattern (DR1-DR6).
+| ID | パターン名 | 説明 | 検出の着眼点 |
+|----|-----------|------|-------------|
+| P1 | 共有フラグの暗黙的依存 | 複数処理が同一フラグを異なる前提で参照 | `flag`を含むカラム・変数の参照箇所を横断検索。「誰の・何の」フラグかを主語明示で記録 |
+| P2 | 定数・Enumの不整合 | コード上の定数定義とDB格納値、または複数リポジトリ間での定義が不一致 | Enum定義、`const`宣言、DB初期データを突合 |
+| P3 | PHP型比較の罠 | `==` と `===` の混用、文字列と数値の暗黙変換 | `==` 比較、`in_array`の第3引数省略、`switch`文の型一致 |
+| P4 | 論理削除/JOIN条件の欠落 | 論理削除条件（CONVENTIONS.md §1）やJOIN条件の不足 | SQLクエリ、ORMスコープ、生クエリを全検索 |
+| P5 | 暗黙的な値変換 | 意図しない型変換・値変換が処理結果を変える | キャスト、`intval`、`strval`、Carbon変換を追跡 |
+| P6 | 不十分な分岐 | 未処理のケース、elseなしのif-else、defaultなしのswitch | 分岐網羅性の確認、エラーハンドリングの不在 |
+| P7 | 非冪等並行操作 | 同一リソースへの並行操作が冪等でなく、競合時にデータ矛盾が発生 | 外部ストレージ更新と DB 更新を伴う操作に、直列前提のまま並行アクセスが来る箇所 |
+| P8 | 状態遷移のリプレイ不能 | 処理途中で失敗した際にリトライが安全にできない | 巻き戻せない外部送信の後に DB 更新がある処理で、後段が失敗する経路 |
+| P9 | 非同期境界のギャップ | 同期処理と非同期処理の境界で状態の整合性が保証されていない | 同期処理で立てたフラグを非同期バッチが拾う経路で、拾われずに滞留する状態 |
+| P10 | 外部依存の単一障害点 | 外部サービスへの依存が冗長化・タイムアウト設計なしで組まれている | キュー処理失敗時のメッセージ消失、外部送信失敗時のリトライ上限なし |
+| P11 | データコンテキスト消失 | データが連携プログラムを通過するたびに加工・変換され、元の意図や背景情報が失われる | 別システムが生 SQL で共有 DB に書き込む際の論理削除条件の欠落。セッションに固定された値の持ち越し |
 
-#### Root Cause Axes (A-E)
+典型例は `reference/examples.md` を参照する（一般化版。対象システムで観測した実例に差し替えて運用する）。
 
-**Classification Priority**: E → D → C → B → A (evaluate in this order; highest-ranked root cause is primary)
+#### 6つの歪みパターン（A-F）
 
-| ID | Root Cause | Description | Scope |
-|----|-----------|-------------|-------|
-| E | Security & Robustness defects | Missing authentication, authorization, input validation; insufficient error handling | Authentication gaps, injection vulnerabilities, unhandled exceptions |
-| D | Architecture & Design flaws | Structural issues: responsibility separation failures, circular dependencies, inappropriate layering, session-dependent designs | Design patterns, system boundaries, component coupling |
-| C | Algorithmic/Logic gaps | Incomplete branching, missing cases, unhandled edge cases; conditions without corresponding handlers | if-else without else, switch without default, null checks, case coverage |
-| B | Value/Type conversion defects | Type mismatches, implicit conversions, encoding/format divergence, constant-definition drift | Type coercion, casting, data representation mismatches |
-| A | Validation bypass | Insufficient validation allowing invalid data to pass downstream | Input validation, state preconditions, boundary checks |
+| ID | パターン名 | 説明 | 典型例 |
+|----|-----------|------|--------|
+| A | 不正値通過 | バリデーション不足により、本来弾くべき値が後続処理に流れる | 期限切れのアイテムが精算に含まれる |
+| B | 途中停止 | 想定外値でException・null返却が発生し処理中断 | 上流は確定するが下流の振り分け処理でエラー |
+| C | チェック不在 | 取りうる全ケースを処理していない（switch/if の網羅漏れ） | 決済時に期限のチェックが不在 |
+| D | 設計不備 | 構造的に問題のある設計（責務分離不全、循環依存、不適切なアーキテクチャ） | セッション依存の値固定、同一概念の Enum が複数系統で並存 |
+| E | セキュリティ欠陥 | 認証・認可・入力検証の欠落 | セッション ID 再生成の未実装、中間層での認証チェック不在 |
+| F | 整合性欠如 | 複数システム間の値・型・意味の不一致（横断的不整合） | 同一 Enum の int / string 不一致、値の意味の逆転 |
 
-#### Symptom Patterns (DR1-DR6)
+### 主語明示ルール
 
-Describes **how the risk manifests** in the system:
+リスク記載時、フラグ・変数・カラムの説明には「誰の・何の」を主語として明示する（CLAUDE.md §2。用語は `DOMAIN.md`）。
 
-| ID | Symptom | Description | Typical Manifestation |
-|----|---------|-------------|----------------------|
-| DR1 | Invalid data passes | Invalid/expired values flow to downstream processing without rejection | Expired items in cart, out-of-range values in computations |
-| DR2 | Stops/crashes midway | Processing succeeds initially, then fails downstream or crashes unexpectedly | Order created but fulfillment dispatch errors; NullPointerException in payment |
-| DR3 | Check missing entirely | Required validation step does not exist in code | No expiration check at all, missing authorization check |
-| DR4 | Inconsistent behavior | Same operation produces different results in different contexts or systems | Pricing differs between frontend validation and backend logic |
-| DR5 | Silent data loss | Data modified, lost, or corrupted without explicit error | Concurrent updates overwrite each other; async transitions skip states |
-| DR6 | Cross-system divergence | Data representation or meaning differs across service boundaries or repositories | ProductType stored as int in one service, string in another |
+### Phase 1 の出力
 
-### Subject-First Rule
+**原則としてファイル出力しない。** メインセッションが全レーンの結果を受領し、重複排除・統合を行って手元に保持し、Phase 2 に直接引き渡す。
 
-When documenting risks, always explicitly state "whose/what" as the subject for flags, variables, and columns.
+**Phase 1 のみ実行した場合**: 統合結果のサマリー（件数・重大度分布）をオーナーに報告する。オーナーが「ファイルに残せ」と指示した場合のみ、中間ファイルを出力する。
 
-```
-Bad: "When soft-delete flag is 0..."
-Good: "When event table's soft-delete flag (event logical deletion flag) is 0..."
+### Phase 1->2 ハンドオフ契約
 
-Bad: "publication_end_date is not checked"
-Good: "Event's publication end date (event.publication_end_date) is not checked in PaymentProcessor.php's payment processing"
-```
+Phase 1 完了後の処理は以下の3パターンのいずれかとなる。
 
-### Legacy Distortion Pattern Mapping (A-F to Root Cause + Symptom)
+| パターン | 条件 | アクション |
+|----------|------|-----------------|
+| **即Phase 2 実行** | Phase指定なし（一括実行モード）の場合 | 統合結果を手元に保持し、そのまま Phase 2 の3レーンを起動する |
+| **中間ファイル出力** | Phase 1 のみ実行かつオーナーが「ファイルに残せ」と指示した場合 | `reports/distortion-phase1-[リポジトリ]-[領域]-[日付].md` に統合リスク一覧を出力する |
+| **Phase 1 のみ終了** | Phase 1 のみ実行かつオーナーから追加指示なしの場合 | サマリー（件数・重大度分布）を報告し、Phase 2 の起動判断をオーナーに確認する |
 
-This section maps traditional distortion patterns (A-F) to the 2-Axis model (Root Cause A-E + Symptom Pattern DR1-DR6) for reference:
-
-| Legacy Pattern | Root Cause Axis | Symptom Pattern | Meaning |
-|---|---|---|---|
-| A | Validation bypass | Invalid data passes | Insufficient validation allows invalid data downstream |
-| B | Type/Value conversion defects | Inconsistent behavior / Cross-system divergence | Type coercion, implicit conversion, or encoding mismatch |
-| C | Logic/Branching gaps | Check missing entirely | Missing validation or incomplete case handling |
-| D | Architecture & Design flaws | Inconsistent behavior / Cross-system divergence | Structural issues in responsibility, design, or layering |
-| E | Security & Robustness defects | (varies) | Authentication, authorization, or robust error handling gaps |
-| F | Integrity defects (cross-system) | Cross-system divergence | Value, type, or semantic mismatch across repository boundaries |
-
-When classifying a risk in this skill, prefer the 2-Axis model (A-E root cause + DR1-DR6 symptom) for consistency and clarity. The legacy A-F patterns are provided for reference only.
-
-### Phase 1 Output
-
-**No file output by default.** The leader receives all workers' results, performs deduplication and integration, and holds them locally. Passes directly to Phase 2.
-
-**When Phase 1 only is executed**: The leader verbally reports the integration summary (count, severity distribution) to the user. Only output to an intermediate file if the user explicitly requests "save to file."
-
-### Phase 1 to Phase 2 Handoff Contract
-
-After Phase 1 completion, processing follows one of these 3 patterns:
-
-| Pattern | Condition | Leader Action |
-|---------|-----------|---------------|
-| **Immediate Phase 2** | Phase not specified (all-in-one mode) | Hold integrated results locally and immediately launch 3 Phase 2 workers |
-| **Intermediate file output** | Phase 1 only executed AND user requests "save to file" | Output integrated risk list to `reports/distortion-phase1-[repo]-[area]-[date].md` |
-| **Phase 1 only completion** | Phase 1 only executed AND no additional user instruction | Report summary (count, severity distribution) verbally and ask user whether to proceed to Phase 2 |
-
-**When executing Phase 2 in a separate session**: An intermediate file is required. The leader must ask the user at Phase 1 completion: "If Phase 2 may be executed in a separate session, should an intermediate file be created?"
-
-#### Phase 2 Worker Delegation Template (for leader use)
-
-```
-**Important: You are a worker (executor). You are not the leader.
-Do not propose team formation or consult the planner.
-Execute the analysis yourself and write results to a file.**
-
-[Phase 2 Assignment]
-- Assigned Part: Part {A/B/C}
-- Target Repository: {repository name}
-- Target Area: {area name}
-
-[Input]
-- Phase 1 Integrated Risk List: {local integration results or intermediate file path}
-- Risk Count: {count} (High {X}, Medium {Y}, Low {Z})
-
-[Output Rules]
-- Output destination: {leader-specified temporary file path} (file persistence required)
-- Template: Follow the Part {A/B/C} section of this skill's "Integrated Report Template"
-- Visualization: Must include mermaid diagrams (Part C additionally requires remediation ordering constraint diagram)
-
-[Completion Criteria]
-- Assigned Part section is complete
-- Risk count matches Phase 1 integration results (no omissions or duplicates)
-```
+**Phase 2 を別セッションで実行する場合**: 中間ファイルが必須。Phase 1 完了時に「Phase 2 を別セッションで実行する可能性があるか」をオーナーに確認する。
 
 ---
 
-## Phase 2: Part A/B/C Creation
+## Phase 2: Part A/B/C 作成
 
-### Purpose
+### 目的
 
-Organize all risks collected in Phase 1 from 3 perspectives and create final deliverables.
+Phase 1 で収集した全リスクを3つの視座で整理し、最終成果物を作成する。
 
-### Worker Formation
+### 執筆レーンの編成
 
-Launch 3 workers in parallel.
+`general-purpose` を 3 並列で起動する（各レーンは担当セクションのみ執筆）。
 
-| Worker | Agent Type | Assignment | Output File |
-|--------|-----------|------------|-------------|
-| Worker F | general-purpose | Part A: Business Process-driven | Part A section of `reports/distortion-report-[repo]-[area]-[date].md` |
-| Worker G | general-purpose | Part B: Root Cause-driven | Part B section of same file |
-| Worker H | general-purpose | Part C: Remediation Impact-driven + Visualization | Part C section of same file |
+| レーン | 担当 | 出力ファイル |
+|------|------|-------------|
+| F | Part A: ビジネスプロセス起点 | `reports/distortion-report-[リポジトリ]-[領域]-[日付].md` のPart Aセクション |
+| G | Part B: 根本原因起点 | 同上のPart Bセクション |
+| H | Part C: 修正インパクト起点 + 可視化 | 同上のPart Cセクション + 可視化セクション |
 
-**Note**: The integrated report is a single file. In Phase 2, the leader integrates the 3 workers' outputs into 1 file. Each worker creates only their respective section; the leader performs integration.
+**注意**: 統合レポートは1ファイル。メインセッションが3レーンの出力を統合して1ファイルに組み上げる。
 
-### Part A: Business Process-driven
+### Part A: ビジネスプロセス起点
 
-Map all risks to business processes (e.g., PR1-PR5 or your project's process definitions).
+全リスクをビジネスプロセス（PR1-PR5）にマッピングする。
 
-- Place risks at each process sub-step
-- List distortion-discovered risks and existing investigation risks without distinction
-- Include source breakdown (existing investigation: Y items + distortion survey: Z items) in the overview section
+- 各プロセスのサブステップごとにリスクを配置
+- 歪み調査で発見されたリスクも既存調査のリスクも区別なく記載
+- 概要セクションに出典の内訳（既存調査: Y件 + 歪み追加調査: Z件）は記載する
 
-### Part B: Root Cause-driven
+### Part B: 根本原因起点
 
-Classify all risks by problem pattern (P1-P11) and map to root cause axes (A-E) and symptom patterns (DR1-DR6).
+全リスクを問題パターン（P1-P11）で分類し、歪みパターン（A-F）と対応づける。
 
-**Part B Responsibility**: Describe state and severity (why it happens + how critical). Explain root cause chain (which axis is primary + which problem pattern). Delegate remediation specifics to Part C.
+**Part Bの責務**: 状態と重大度の記述（なぜ起きているか + どれくらい深刻か）。修正方針はPart Cに委ねる。
 
-- Analyze root causes for each pattern (P1-P11)
-- Map to root cause axes (A-E) using priority order: E → D → C → B → A
-- Map to symptom patterns (DR1-DR6)
-- Present remediation approach and effort estimate
-- **Remediation Priority Table** (the core of Part B): List remediation targets, resolved risks, and ROI
+- 各パターンの根本原因を分析
+- 修正アプローチと修正規模を提示
+- **修正優先度テーブル**（Part B の核心）: 修正箇所・解消リスク・ROIを一覧化
 
-### Part C: Remediation Impact-driven (WHAT TO DO)
+### Part C: 修正インパクト起点（WHAT TO DO）
 
-Organize remediation priority, remediation class, side effects, and ordering constraints for all risks. Provide a decision-maker-oriented view.
+全リスクの修正優先度・修正クラス・副作用・順序制約を整理し、意思決定者（オーナー）向けのビューを提供する。
 
-**Remediation Class Classification**:
+**修正クラスの分類**:
 
-| Class | Meaning | Criteria |
-|-------|---------|----------|
-| **Quick Fix** | Single file, few lines, no side effects | Low difficulty + high severity |
-| **Planned Fix** | Multiple files, no design change needed | Medium difficulty + high severity |
-| **Architecture Fix** | Includes design changes, cross-cutting | High difficulty OR P7-P10 pattern |
-| **Deferred** | Currently no business impact, high fix cost | High difficulty + low severity |
+| クラス | 意味 | 判断基準 |
+|--------|------|---------|
+| **即時修正（Quick Fix）** | 1ファイル・数行・副作用なし | 難易度低・重大度高 |
+| **計画修正（Planned Fix）** | 複数ファイル・設計変更不要 | 難易度中・重大度高 |
+| **アーキテクチャ修正（Arch Fix）** | 設計変更を伴う・横断的 | 難易度高 or P7-P10パターン |
+| **保留（Deferred）** | 現時点で実害なし・修正コスト高 | 難易度高・重大度低 |
 
-- Remediation priority matrix (ROI: difficulty vs resolved count)
-- Remediation side-effect map (when Fix A impacts System B)
-- Remediation ordering constraints (dependencies between fixes)
+- 修正優先度マトリクス（ROI: 修正難易度 vs 解消件数）
+- 修正の副作用マップ（修正AがシステムBに影響する場合の明示）
+- 修正順序制約（「Xを修正してからYを修正する必要がある」の依存関係）
+
+### 可視化（Part A/B/Cの補足）
+
+Part A/B/Cの内容をmermaid図で俯瞰する。以下を含む:
+- 処理フロー図（歪み発生箇所マッピング）
+- 根本原因 -> 歪み -> 症状の因果関係図
+- 修正インパクト図（修正箇所と解消リスクの関係）
 
 ---
 
-## Output Format
+## 出力形式
 
-### File Name
+### ファイル名
 
 ```
-reports/distortion-report-[repository]-[area]-[date].md
+reports/distortion-report-[リポジトリ]-[領域]-[日付].md
 ```
 
-**Examples**:
+**例**:
 ```
-reports/distortion-report-ec-checkout-flow-2026-03-13.md
-reports/distortion-report-backend-order-delivery-2026-03-13.md
+reports/distortion-report-<リポジトリ>-regi-flow-2026-03-13.md
+reports/distortion-report-<リポジトリ>-order-delivery-2026-03-13.md
 ```
 
-### Integrated Report Template
+### 統合レポートテンプレート
 
-```markdown
-# [Area] Distortion Analysis Report: [Repository Name]
-
-## Investigation Overview
-- Date: YYYY-MM-DD
-- Target Repository: [repository-name] (`[repository-path]`)
-- Investigation Scope: [target area description]
-- Distortions Found: X items (High Y, Medium Z, Low W)
+詳細は **`reference/report_template.md`** を参照。Phase 2 で Part A/B/C 執筆時に使用するテンプレートが格納されている。テンプレートには調査概要・歪み詳細サマリー・3視座による分析フレーム・可視化セクションが含まれる。
 
 ---
 
-## Distortion Investigation Results
+## 入力パラメータ
 
-### Summary Table
+| パラメータ | 説明 | 必須/任意 | デフォルト | 例 |
+|-----------|------|-----------|----------|-----|
+| Phase | `Phase 1`, `Phase 2` | 任意 | 省略時は一括実行（All） | `Phase 1` |
+| リポジトリ名 | 調査対象リポジトリ | Phase 1で必須 | -- | `<リポジトリ名>` |
+| 対象領域 | 調査対象の機能領域 | 任意 | 省略時は全領域 | `注文・配送`, `レジフロー`, `価格設定` |
+| --discussion | Discussion番号 | 任意 | -- | `--discussion 42` |
 
-| ID | Risk Name | Severity | Symptom Pattern | Root Cause | Problem Pattern | Primary File |
-|----|-----------|:--------:|:---------------:|:----------:|:---------------:|-------------|
-| XX-01 | [name] | High/Med/Low | DR1-DR6 | A-E | P1-P11 | `[file path]` |
+### 対象領域の指定ルール
 
-### Detail for Each Risk
+- **省略時**: 指定リポジトリ全体を調査対象とする。リポジトリ規模が大きい場合は領域を分割する
+- **指定時**: ビジネスドメインまたは機能単位で指定する
+  - 形式例: `注文・配送` `レジフロー` `価格設定` `印刷連携` `インセンティブ` `会員認証`
+  - リポジトリ内の特定ディレクトリやクラスを直接指定することも可（例: `app/Services/Order/`）
+- **不明確な場合**: 「対象領域が曖昧なため、以下の候補から選定いただきたい」とオーナーに確認する。推測で範囲を決定しない
 
-#### XX-01: [Risk Name]
+### --discussion オプション
 
-- **Severity**: High/Medium/Low
-- **Symptom Pattern**: DR1 (Invalid data passes) / DR2 (Stops midway) / DR3 (Check missing) / DR4 (Inconsistent behavior) / DR5 (Silent data loss) / DR6 (Cross-system divergence)
-- **Root Cause Axis**: A (Validation bypass) / B (Value/Type conversion) / C (Logic/Branching gaps) / D (Architecture/Design) / E (Security & Robustness)
-- **Problem Pattern(s)**: P1-P11
-- **Repository**: [repository-name]
-- **Summary**: [Description with explicit "whose/what" subject]
-- **How It Occurs**: [Conditions and processing flow that trigger the risk]
-- **Where It Fails**: [Point of failure or missing validation]
-- **File Paths**:
-  - `[file path]` line N: [code description]
-- **Affected Business Processes**: PR1-PR5
+Discussion番号を指定すると、調査完了後にGitHub Discussionへレポートのサマリーを自動投稿する。
 
----
+```
+/current-distortion <リポジトリ名> レジフロー --discussion 42
+```
 
-## Part A: Business Process-driven
-
-### Overview
-- Risk Count: X items (Existing investigation: Y + Distortion survey: Z)
-- Target Processes: PR1-PR5
-- Repository: [repository-name]
-- Target Area: [area name]
-
-### Risk Count by Process
-
-| Process | High | Med | Low | Total |
-|---------|:----:|:---:|:---:|:-----:|
-| PR1 ... | ... | ... | ... | ... |
-| PR2 ... | ... | ... | ... | ... |
-| PR3 ... | ... | ... | ... | ... |
-| PR4 ... | ... | ... | ... | ... |
-| PR5 ... | ... | ... | ... | ... |
-| **Total** | **X** | **Y** | **Z** | **N** |
-
-### Risk Details by Process
-
-#### PR1: [Process Name]
-(Risk details. Distortion-discovered and existing investigation risks listed without distinction)
-
-#### PR2: [Process Name]
-...
+投稿内容:
+- 調査概要（対象・件数・重大度分布）
+- 修正優先度テーブル（Part B の核心部分）
+- 統合レポートファイルへのリンク
 
 ---
 
-## Part B: Root Cause-driven
+## クロスカッティング・リスク・ビュー
 
-### Overview
-(Same risk count as Part A. Only the perspective differs)
+歪み分析が複数リポジトリにまたがる場合、リポジトリ境界を超えるリスクに特別な注意が必要である。**クロスカッティング・リスク・ビュー**は2層の管理手法を提供する。
 
-### Risk Count by Problem Pattern
+### L1: コンポーネント層ビュー
 
-| Pattern | Description | High | Med | Low | Total |
-|---------|------------|:----:|:---:|:---:|:-----:|
-| P1 | Implicit shared flag dependency | ... | ... | ... | ... |
-| P2 | Constant/Enum mismatch | ... | ... | ... | ... |
-| P3 | Type comparison traps | ... | ... | ... | ... |
-| P4 | Soft-delete/JOIN condition gaps | ... | ... | ... | ... |
-| P5 | Implicit value conversion | ... | ... | ... | ... |
-| P6 | Insufficient branching | ... | ... | ... | ... |
-| P7 | Non-idempotent concurrent operations | ... | ... | ... | ... |
-| P8 | Unreplayable state transitions | ... | ... | ... | ... |
-| P9 | Async boundary gaps | ... | ... | ... | ... |
-| P10 | External dependency single points of failure | ... | ... | ... | ... |
-| P11 | Data context loss | ... | ... | ... | ... |
-| **Total** | | **X** | **Y** | **Z** | **N** |
+- 単一リポジトリ・コンポーネント内のリスク
+- 各歪み分析レポート内で管理
 
-### Risk Count by Root Cause Axis
+### L2: クロスカッティング層ビュー
 
-| Axis | Description | High | Med | Low | Total |
-|------|------------|:----:|:---:|:---:|:-----:|
-| E | Security & Robustness defects | ... | ... | ... | ... |
-| D | Architecture & Design flaws | ... | ... | ... | ... |
-| C | Logic/Branching gaps | ... | ... | ... | ... |
-| B | Value/Type conversion defects | ... | ... | ... | ... |
-| A | Validation bypass | ... | ... | ... | ... |
-| **Total** | | **X** | **Y** | **Z** | **N** |
+- 複数リポジトリにまたがるリスク
+- リポジトリ間で異なる前提条件で参照される共有フラグ
+- サービス境界を越えたデータフロー整合性
+- フロントエンド・バックエンド間での検証ロジックの不整合
 
-### Risk Count by Symptom Pattern
-
-| Pattern | Description | High | Med | Low | Total |
-|---------|------------|:----:|:---:|:---:|:-----:|
-| DR1 | Invalid data passes | ... | ... | ... | ... |
-| DR2 | Stops/crashes midway | ... | ... | ... | ... |
-| DR3 | Check missing entirely | ... | ... | ... | ... |
-| DR4 | Inconsistent behavior | ... | ... | ... | ... |
-| DR5 | Silent data loss | ... | ... | ... | ... |
-| DR6 | Cross-system divergence | ... | ... | ... | ... |
-| **Total** | | **X** | **Y** | **Z** | **N** |
-
-### Pattern Details & Remediation Approach
-
-#### P1: Implicit Shared Flag Dependency
-**Root Cause(s)**: [analysis of which axes A-E are involved]
-**Symptom Pattern(s)**: [which DR1-DR6 patterns manifest]
-**Affected Risks**:
-- **[XX-01]** [risk name] [severity]
-  - Root Cause Axis: [A-E]
-  - Symptom Pattern: [DR1-DR6]
-  - Repository: [repository-name]
-  - File Path: `[file path:line number]`
-
-**Remediation Approach**:
-1. [specific remediation content]
-
-...
-
-### Remediation Priority
-
-| Priority | Remediation | Resolved Risks | Effort | ROI |
-|:--------:|------------|---------------|:------:|:---:|
-| **1** | [content] | XX-01 (High) | S/M/L | Highest/High/Med/Low |
-| **2** | [content] | XX-02 (High) | S/M/L | High |
+**L2ビューを作成するタイミング**: 関連領域で2つ以上のL1分析（複数リポジトリ）が完了した後、クロスカッティング・リスクを単独のセクション或いは専用レポートに統約する。
 
 ---
 
-## Part C: Remediation Impact-driven
+## 関連スキル
 
-### Remediation Class Mapping
+| スキル | 関係 |
+|--------|------|
+| `/legacy-decode` | Phase 1-2 の掘削・分析でリスクを発見 -> `/current-distortion` で体系的に整理 |
+| `/current-spec` | 個別コード調査 -> `/current-distortion` Phase 1 で歪み観点に特化した調査 |
+| `/change-impact` | 変更影響分析 -> Part B のリスク修正優先度判断に活用 |
+| `/review-code` | **補完**: review-codeはPR単位の差分レビュー（動的）。current-distortionは領域単位の構造的歪み検出（静的）。レビュー中に歪みを発見した場合はcurrent-distortionに委ねる |
 
-| Remediation ID | Description | Class | Resolved Risks | Side Effects | Constraints |
-|:------:|---------|:--------:|-----------|--------|---------|
-| FIX-01 | [description] | Quick / Planned / Architecture / Deferred | XX-01 (High) | None / [Impact System] | None / After FIX-XX |
+### スキルチェーン例
 
-### Remediation Priority Matrix
+```
+# レガシー攻略からの歪み分析
+/legacy-decode Phase 1 注文・配送  →  /current-distortion <リポジトリ名> 注文・配送
 
-| Priority | Remediation ID | Remediation Description | Resolved Count | Difficulty | ROI |
-|:------:|:------:|---------|:--------:|:---------:|:---:|
-| **1** | FIX-01 | [description] | N items | Low/Medium/High | Highest/High/Medium/Low |
+# 個別調査からの歪み分析
+/current-spec <Service名>  →  /current-distortion <リポジトリ名> レジフロー
 
-### Remediation Ordering Constraints
-
-[Draw remediation dependencies using mermaid flowchart]
-
-## Visualization (Supplementing Part A/B/C)
-
-### 1. Processing Flow Diagram (Risk Occurrence Point Mapping)
-
-[Draw target area processing flow in mermaid flowchart. Color-code risk occurrence points by severity]
-- High severity: Red (fill:#e74c3c)
-- Medium severity: Orange (fill:#f39c12)
-- Low severity: Gray (fill:#95a5a6)
-
-### 2. Root Cause → Problem Pattern → Symptom Causality Diagram
-
-[Draw multi-level causality diagram in mermaid flowchart]
-- Root Cause Axes (A-E) → Problem Patterns (P1-P11) → Symptom Patterns (DR1-DR6) → User Impact
-
-### 3. Remediation Impact Diagram (Fix Points and Resolved Risks)
-
-[Draw relationship between each fix and directly/indirectly resolved risks in mermaid flowchart. Show dependencies between fixes]
-
----
-
-## Remaining Investigation Items
-
-1. [Items not fully investigated]
-2. [Items requiring additional investigation]
-
----
-
-## Next Actions
-
-### Remediation Priority
-1. **[Highest]** [remediation content] ([resolved risk IDs])
-2. **[High]** [remediation content] ([resolved risk IDs])
-
-### Items Requiring User Decision
-1. [Items requiring business judgment]
+# 歪み分析から影響分析へ
+/current-distortion <リポジトリ名> 価格設定  →  /change-impact 価格パターン修正
 ```
 
 ---
 
-## Input Parameters
+## 参照ファイル
 
-| Parameter | Description | Required/Optional | Default | Example |
-|-----------|------------|-------------------|---------|---------|
-| Phase | `Phase 1`, `Phase 2` | Optional | All-in-one when omitted | `Phase 1` |
-| Repository Name | Target repository | Required for Phase 1 | -- | `your-backend-repo`, `your-ec-repo` |
-| Target Area | Target functional area | Optional | All areas when omitted | `order-delivery`, `checkout-flow`, `pricing` |
-| --discussion | Discussion number | Optional | -- | `--discussion 42` |
-
-### Target Area Specification Rules
-
-- **When omitted**: The entire specified repository becomes the investigation target. If the repository is large, consulting the planner for scope partitioning is recommended
-- **When specified**: Specify by business domain or functional unit
-  - Format examples: `order-delivery`, `checkout-flow`, `pricing`, `print-integration`, `incentive-payments`, `authentication`
-  - Direct specification of directories or classes within the repository is also acceptable (e.g., `app/Services/Order/`)
-- **When ambiguous**: Request clarification from the leader: "The target area is ambiguous; please select from the following candidates." Do not determine scope by guessing
-
-### --discussion Option
-
-When a Discussion number is specified, a report summary is automatically posted to the GitHub Discussion upon completion.
-
-```
-/current-distortion your-ec-repo checkout-flow --discussion 42
-```
-
-Post content:
-- Investigation overview (target, count, severity distribution)
-- Remediation priority table (core of Part B)
-- Link to integrated report file
+| ファイル | 用途 |
+|----------|------|
+| `knowledge/domain/_reference/business_processes.md` | ビジネスプロセス定義（PR1-PR5）。Part A のマッピング先 |
+| `knowledge/domain/pr3_fulfillment/delivery_patterns.md` | 注文・配送パターン。配送系リスクの理解に必要 |
+| `knowledge/system/01_overview/birdseye_system_overview.md` | プロジェクト構成。リポジトリ間の関係把握 |
+| `knowledge/system/02_structure/wormseye_repositories.md` | リポジトリの責務分担。調査範囲の判断 |
+| `reports/` | 過去の調査レポート。Phase 1 レーンA が既存リスクを抽出する元 |
 
 ---
 
-## Cross-Cutting Risk View
 
-When distortion analysis covers multiple repositories, risks that span repository boundaries require special attention. The **Cross-Cutting Risk View** provides a two-layer management approach:
-
-### L1: Component-Level View
-- Risks within a single repository/component
-- Managed within each distortion report
-
-### L2: Cross-Cutting View
-- Risks that span multiple repositories
-- Shared flags referenced differently across repos
-- Data flow integrity across service boundaries
-- Inconsistent validation between frontend and backend
-
-**When to create L2 view**: After completing L1 analyses for 2+ repositories in related areas, synthesize cross-cutting risks into a separate section or dedicated report.
-
----
-
-## Related Skills
-
-| Skill | Relationship |
-|-------|-------------|
-| `/current-legacy` | Discovers risks during change-theme investigation -> `/current-distortion` organizes systematically |
-| `/current-spec` | Individual code investigation -> `/current-distortion` Phase 1 for distortion-focused investigation |
-| `/change-impact` | Change impact analysis -> Part B remediation priority judgment benefits from this |
-| `/review-code` | **Complementary relationship**: `/review-code` performs per-PR differential review (dynamic, tactical). `/current-distortion` detects structural distortions across a domain (static, strategic). When distortions are discovered during code review, delegate systematic analysis to `/current-distortion` |
-
-### Skill Chain Examples
-
-```
-# From legacy analysis to distortion analysis
-/current-legacy Phase 1 order-delivery  ->  /current-distortion your-backend-repo order-delivery
-
-# From individual investigation to distortion analysis
-/current-spec ShoppingCartService  ->  /current-distortion your-ec-repo checkout-flow
-
-# From distortion analysis to impact analysis
-/current-distortion your-backend-repo pricing  ->  /change-impact price-pattern-fix
-```
-
----
-
-## Reference Files
-
-| File | Purpose |
-|------|---------|
-| `knowledge/domain/business_processes.md` | Business process definitions. Mapping target for Part A |
-| `knowledge/system/overview.md` | Project structure. Understanding cross-repository relationships |
-| `knowledge/system/repositories.md` | Repository responsibilities. Judgment for investigation scope |
-| `reports/` | Past investigation reports. Source for Phase 1 Worker A to extract existing risks |
-
----
-
-## I/O Specification
+## I/O仕様
 
 ### INPUT
 
-| Type | Content | Required/Optional | Example |
-|------|---------|-------------------|---------|
-| Phase | Phase 1, Phase 2, or omitted (All) | Optional | `Phase 1`, omitted |
-| Repository Name | Target repository | Required for Phase 1/All | `your-backend-repo`, `your-ec-repo` |
-| Target Area | Target functional area | Optional | `checkout-flow`, `order-delivery` |
-| --discussion | GitHub Discussion number | Optional | `--discussion 42` |
+| 種別 | 内容 | 必須/任意 | 例 |
+|------|------|-----------|-----|
+| Phase | Phase 1, Phase 2, または省略（All） | 任意 | `Phase 1`, 省略 |
+| リポジトリ名 | 調査対象リポジトリ | Phase 1/All で必須 | `<リポジトリ名>` |
+| 対象領域 | 調査対象の機能領域 | 任意 | `レジフロー`, `注文・配送` |
+| --discussion | GitHub Discussion番号 | 任意 | `--discussion 42` |
 
 ### OUTPUT
 
-| Type | Format | Destination |
-|------|--------|-------------|
-| Integrated Report | Markdown (distortion results + Part A/B/C) | `reports/distortion-report-[repo]-[area]-[date].md` |
+| 種別 | 形式 | 出力先 |
+|------|------|--------|
+| 統合レポート | Markdown（歪み結果 + Part A/B/C） | `reports/distortion-report-[リポジトリ]-[領域]-[日付].md` |
 
-### Prerequisites
+### 前提条件
 
-- Serena MCP is running
-- Target repository is accessible
-- For Phase 2 only: Leader holds Phase 1 integration results
-- Business process definitions exist in knowledge/domain/ (required for Part A mapping)
+- Serena MCP が起動していること
+- 対象リポジトリにアクセス可能であること
+- Phase 2 のみ実行する場合: Phase 1 の統合結果（中間ファイル）が存在すること
+- knowledge/domain/ 配下にビジネスプロセス定義が存在すること（Part A のマッピングに必要）
 
-### Downstream Skills (Pipeline)
+### 後続スキル（パイプライン）
 
-| Skill | Condition | Instruction |
-|-------|-----------|------------|
-| `/change-impact` | When Part B remediation priority 1 is confirmed | Execute after Part C completion; obtain leader approval before proceeding |
-| `/create-pr --plan` | When Quick Fix distortions exist | Propose to leader; seek approval before execution |
+| スキル | 条件 | 命令 |
+|--------|------|------|
+| `/change-impact` | Part B の修正優先度1位が確定した場合 | Part C 完了後、オーナーの承認を得てから `/change-impact` を実行する |
+| `/create-pr --plan` | Quick Fix クラスの歪みが存在する場合 | オーナーに提案する |
 
-> **User Approval Required**: Do not proceed to next phase for Architecture Fix distortions without explicit user decision
+> **オーナーへの確認必須**: アーキテクチャ修正クラスの歪みは、オーナーの承認なしに次工程に進まない
+>
+> **フォールバック**: 前提条件が成立しない場合は報告して指示を待つ
 
-> **Fallback**: If prerequisites are not met, report to leader and await further instruction
+### 品質チェックポイント
 
-### Quality Checklist
+- [ ] 全リスクにファイルパス:行番号を明記したか
+- [ ] 全リスクに歪みパターン（A-F）と問題パターン（P1-P11）を付与したか
+- [ ] フラグ・変数の説明に「誰の・何の」を主語として明示したか
+- [ ] Part A: 全リスクをビジネスプロセスにマッピングしたか
+- [ ] Part B: 修正優先度テーブルを作成したか（ROI付き）
+- [ ] Part C: 修正クラス分類・修正優先度マトリクス・修正順序制約を含むか
+- [ ] 可視化: 3つのmermaid図（フロー・因果関係・修正インパクト）を含むか
+- [ ] Part A/B/C のリスク件数が一致しているか（視座が違うだけで同じリスクセット）
+- [ ] 残調査項目・次のアクションを記載したか
+- [ ] 推測ではなく実際のコードを確認したか（ハルシネーション防止）
 
-- [ ] All risks include file path:line number
-- [ ] All risks have symptom pattern (DR1-DR6), root cause axis (A-E), and problem pattern (P1-P11) assigned
-- [ ] Root cause axis classification follows priority: E → D → C → B → A
-- [ ] Flag/variable descriptions explicitly state "whose/what" (Subject-First Rule)
-- [ ] Part A: All risks mapped to business processes
-- [ ] Part B: Root cause analyses completed for each pattern; remediation priority table with ROI created
-- [ ] Part C: Remediation class mapping, priority matrix, ordering constraints, and side effect analysis included
-- [ ] Visualization: 3 mermaid diagrams included (processing flow, causality chain, remediation impact)
-- [ ] Risk counts match across Part A/B/C (same risk set, different perspectives)
-- [ ] P7-P10 risks (concurrency, async, external dependencies) explicitly identified with root cause mapping
-- [ ] Remaining investigation items and next actions documented
-- [ ] Findings verified against actual code (no hallucinations)
-- [ ] Part C "WHAT TO DO" view is decision-maker-oriented with clear remediation effort/impact tradeoffs
-- [ ] All Phase 1 risks are deduplicated and source-tracked (existing investigation vs distortion survey)
-- [ ] Each risk's file paths point to verified code locations (no assumptions)
-- [ ] Negative assertions ("does not check") are supported by absence evidence (grep results showing 0 matches)
+---
+
+## バージョン履歴
+
+| 日付 | Version | 変更内容 |
+|------|:-------:|---------|
+| 2026-08-10 | 1.0 | 初版作成 |
+| 2026-08-27 | 2.0 | 役割分担・F002・委任テンプレート参照・パスエイリアス表を削除。Phase 1 は investigator、Phase 2 は general-purpose の並列レーンとして記述。人間側の呼称をオーナーに統一 |

@@ -1,39 +1,39 @@
-# Phase 3 Detailed Procedures -- Quality Gate (Metsuke Phase)
+# Phase 3 詳細手順 — 品質ゲート（doc-reviewer による独立監査）
 
-> **Created**: 2026-06-01
+> **作成日**: 2026-06-01
 
-Metsuke audits Phase 1-2 digging and analysis deliverables and issues a verdict.
+doc-reviewer が Phase 1-2 の掘削・分析成果物を監査し、verdict を発行する。
 
-## 3.1 Independent Audit (grep / Serena evidence verification)
+## 3.1 独立監査（grep / Serena による典拠突合）
 
-Metsuke performs the following 2 independent confirmations in parallel (not solely relying on Ashigaru's self-report):
+doc-reviewer は以下の2つの独立確認を並行実施する（掘削側の自己報告のみに依拠しない）:
 
-**Confirmation system 1: Evidence existence verification (hallucination prevention)**
-- For all citations where Ashigaru recorded "confirmed soft-delete check at line L234" or similar, Metsuke independently verifies existence with grep / Serena
-- When Ashigaru's reported line numbers and Metsuke's actual verification results conflict, record as "missing citation (finding_id: FND-L0001)" and include in rejection
+**確認体系1: 根拠の実在確認（ハルシネーション防止）**
+- 掘削報告が「line L234 で論理削除条件を確認」のように記載したすべての出典について、doc-reviewer が独立して grep / Serena で実在確認を行う
+- 報告の行番号と doc-reviewer の実確認結果が食い違った場合、「典拠漏れ（finding_id: FND-L0001）」として記録し、差し戻しに含める
 
-**Confirmation system 2: Scope fulfillment verification (completeness)**
-- For the approximately 30 questions listed by Karo in Phase 0, confirm whether Ashigaru's report has "answers" with code evidence
-- For each question, record in Ashigaru's answer section: whether file-path:line-number evidence exists / whether inference notes exist / whether 3 or more lines of actual code citation exist
-- If all three sub-items are YES, mark as "high quality answer"; if any are missing, mark as "insufficient evidence"
+**確認体系2: スコープ履行度の確認（網羅性）**
+- Phase 0 でリストアップした問い 30 個について、掘削報告書の「回答欄」にコード根拠があるか確認
+- 各問いの「回答」セクションに: ファイルパス:行番号 の根拠があるか / 推測注記があるか / 実コード引用 3行以上あるか を記録
+- 三つの小項目がすべて YES なら「高品質回答」、いずれか欠落なら「根拠不足」として marking
 
-**Confirmation system 3: Soft-delete check compliance verification**
-- Compliance with your project's soft-delete convention (if applicable) for all tables
-- Read the "soft-delete warning" section of Ashigaru's report
+**確認体系3: 対象システムの約束（CONVENTIONS.md）の遵守確認**
+- 対象システムの約束（`CONVENTIONS.md`。論理削除条件など）に対する遵守度
+- 掘削報告の「警告」セクション（約束の漏れ）をリード
 
-## 3.3 NEEDS_REVISION vs REJECTED Judgment Criteria
+## 3.3 NEEDS_REVISION vs REJECTED の判断基準
 
-| Perspective | NEEDS_REVISION (-> Phase 1) | REJECTED (-> Phase 0) |
+| 観点 | NEEDS_REVISION（Phase 1 へ） | REJECTED（Phase 0 へ） |
 | :--- | :--- | :--- |
-| **Answer rate** | 60-79% scope coverage | Less than 60% coverage |
-| **Question quality** | Weak evidence for specific questions | Fundamental missing questions |
-| **Technical issues** | Known small gaps (resolvable with 1-3 additional digs) | Contradiction in design intent |
-| **Time required** | 1-2 hours of additional investigation | Plan revision |
+| **回答率** | 60-79% のスコープ網羅 | 60% 未満の網羅 |
+| **問いの品質** | 特定問いの根拠が弱い | 根本的な問い漏れ |
+| **技術的懸案** | 既知の小さな漏れ（1-3件の追加掘削で解決） | 設計思想の矛盾 |
+| **所要時間** | 追加調査 1-2 時間 | 計画の再立案 |
 
 ---
 
-## Version History
+## バージョン履歴
 
-| Date | Version | Changes |
+| 日付 | Version | 変更内容 |
 |------|:-------:|---------|
-| 2026-06-01 | 1.0 | Initial creation. Separated Phase 3 details from SKILL.md. §3.2 verdict and §3.4 3-layer runaway prevention retained in main body |
+| 2026-06-01 | 1.0 | 初版作成。SKILL.md から Phase 3 詳細を分離。§3.2 verdict と §3.4 3層暴走防止は本体に保持 |

@@ -1,307 +1,484 @@
 ---
 name: doc-organize
-description: Organize investigation reports from reports/ into knowledge/ by document character (Domain/System/Quality/Decision/Spec/Runbook/Standard) and archive them as reusable knowledge assets. Executes classification and filing decisions from /doc-check.
-argument-hint: [scope] - e.g., `reports/` / `knowledge/` / `--all` / specific file path
+description: ドキュメント整理の「実行」スキル。reports/の振り分け（新規配置）、knowledge/内の既存ファイルの再整理（正しい性格・格納先への移動）、既存文書の更新（鮮度・深さ）を担う。/doc-checkの診断結果を受けて実行。
+argument-hint: [対象] - 例: `reports/` / `knowledge/domain/` / `--all`
 ---
 
-# /doc-organize — Document Organization & Filing (Execution)
+# /doc-organize — ドキュメント整理（実行）
 
-## Role
+## 役割
 
-**Execution**: Receives diagnostic results from `/doc-check`, then executes document organization. Has two functions:
+**実行**: `/doc-check` の診断結果を受けて、ドキュメントの整理を実行する。2つの機能を持つ。
 
-| Function | Content | Target |
-|----------|---------|--------|
-| **Promotion** | Classify reports/ files by character and file them into knowledge/ or workspace/ | New files |
-| **Reorganization** | Verify existing knowledge/ files are in the correct character/location, then move/rename as needed | Existing files |
+| 機能 | 内容 | 対象 |
+|------|------|------|
+| **振り分け** | reports/のファイルを性格別に分類し、knowledge/またはworkspace/に配置 | 新規ファイル |
+| **再整理** | knowledge/内の既存ファイルが正しい性格・格納先にあるか確認し、移動・rename | 既存ファイル |
 
 ```
-/doc-check (diagnosis) → detect problems, promotion decision, placement errors
+/doc-check（診断）→ 問題検出・昇格判定・配置誤り検出
        ↓
-/doc-organize (execution) → classify and file or reorganize
+/doc-organize（実行）→ 振り分け or 再整理
 ```
 
-**Role responsibilities**:
-| Role | Responsibility |
-|------|---|
-| **Shogun (General)** | Approve organization / reorganization decisions, make final judgments |
-| **Karo (Chief Retainer / Planner)** | For large-scale reorganization (10+ files), task decomposition and planning strategy |
-| **Ashigaru (Foot Soldier / Worker)** | Execute character classification, file placement, and mark assignments |
-| **Metsuke (Inspector)** | Quality audit of classification results (accuracy, naming compliance) |
-
-**Strict delegate-mode compliance**: Shogun (General) does not personally organize files. Consult Karo (Chief Retainer / Planner), delegate execution to Ashigaru (Foot Soldier / Worker), and request Metsuke (Inspector) for quality assurance.
-
-**Distinction from `/doc-check`**:
-- `/doc-check` = **Judge** (integrity verification + As-Is/To-Be promotion judgment + placement error detection)
-- `/doc-organize` = **Execute** (character classification → placement → mark assignment → move)
+**`/doc-check` との棲み分け**:
+- `/doc-check` = **判定する**（整合性チェック + As-Is/To-Be昇格判定 + 配置誤り検出）
+- `/doc-organize` = **実行する**（性格分類 -> 配置 -> マーク付与 -> 移動）
 
 ---
 
-## Classification Framework: 2-Layer Structure
+## 分類体系: 2層構造
 
-### Layer 1: Document Character (What is this document for?)
+### 層1: ドキュメントの性格（何のためのドキュメントか）
 
-| Character | Definition | Storage | Example | Decision Authority |
-|-----------|------------|---------|---------|-------------------|
-| **Domain Knowledge** | Business rules, term definitions, confirmed facts | `knowledge/domain/` | Photo size definitions, incentive calculation rules | Worker can classify |
-| **System Knowledge** | Architecture, structure, behavior, infrastructure configuration | `knowledge/system/` | Repository structure, database connection config, S3 bucket layout | Worker can classify |
-| **Quality Records** | Distortions, risks, technical debt, diagnostic results | `knowledge/quality/` | Core distortion patterns, cross-cutting risk inventory | Worker can classify |
-| **Decision Records** | Option comparison, decision rationale, consequences (ADR format) | `workspace/in_progress/adr/` | Payment calculation method selection, repository split decision | Leader makes final decision |
-| **Implementation Specs** | Detailed specifications for engineer implementation | `workspace/in_progress/` | API specs, validation rule details | Worker can classify |
-| **Runbooks** | Environment setup, troubleshooting, operational procedures | `knowledge/runbooks/` | Local dev environment setup, deployment procedures | Worker can classify |
-| **Standards & Guidelines** | Checklists, maturity models, review rules | `knowledge/standards/` | PR checklist, legacy maturity model | Decision maker makes final decision |
+| 性格 | 定義 | 格納先 | 例 | 確認 |
+|------|------|--------|-----|----------|
+| **ドメイン知識** | ビジネスルール・用語定義・確定済み事実 | `knowledge/domain/` | 写真サイズ定義、インセンティブ計算ルール | 自律判定 |
+| **システム知識** | アーキテクチャ・構造・挙動・インフラ構成 | `knowledge/system/` | リポジトリ構成、DB接続設定、S3バケット構成 | 自律判定 |
+| **品質記録** | 歪み・リスク・技術的負債・診断結果 | `knowledge/quality/` | コア歪みパターン、横断リスク一覧 | 自律判定 |
+| **意思決定記録** | 選択肢の比較・決定の根拠・影響（ADR形式） | `workspace/in_progress/adr/` | 価格計算方式の選定、リポジトリ分割の決定 | オーナー確認 |
+| **実装仕様** | エンジニアが実装に使う詳細仕様 | `workspace/in_progress/` | API仕様書、バリデーションルール詳細 | 自律判定 |
+| **操作手順（runbook）** | 環境構築手順・トラブルシューティング・運用手順 | `knowledge/runbooks/` | ローカル開発環境構築、デプロイ手順 | 自律判定 |
+| **評価基準・規約** | チェックリスト・成熟度モデル・レビュー規約 | `knowledge/standards/` | PRチェックリスト、レガシー成熟度モデル | オーナー確認 |
 
-**Escalation Path for Uncertain Classification**:
-- Ashigaru (Worker) uncertain → Report to Shogun (General) for judgment
-- Shogun (General) uncertain → Request analysis from Karo (Planner), then Shogun decides based on results
-- Document matches multiple characters and requires decomposition → Shogun (General) makes final decision (see PRD decomposition rule)
-- New standards / guidelines creation → Requires Uesama (Lord) approval (updates to existing standards can be decided by Shogun (General))
+**判定に迷う場合**: 複数性格に該当して分解が必要な場合（PRD 分解ルール参照）と、評価基準・規約を新規作成する場合はオーナーに確認する。既存規約の更新は自律判定でよい。
 
-### Representative Document Type Mapping
+### 代表的なドキュメント種別のマッピング
 
-| Document Type | Applicable Character | Rationale |
-|-------------|-------------|-----------|
-| PRD (Product Spec) | **Compound** (decompose by section) | Spans domain knowledge + system knowledge + implementation specs |
-| Non-functional requirements (SLA, performance) | System knowledge | Describes infrastructure configuration and constraints |
-| Test specs | Implementation specs | Engineers use for implementation and verification |
-| UI/UX specs | Domain knowledge | Defines business processes and user operations |
-| API specs | Implementation specs | Endpoint/request/response format details |
-| ER diagrams, table designs | System knowledge | Data structure and relationship descriptions |
-| Deployment procedures | Runbooks | Environment operation procedures |
-| Release notes | Decision records | Records change context and impact |
+| ドキュメント種別 | 該当性格 | 根拠 |
+|----------------|---------|------|
+| PRD（製品仕様書） | **複合**（セクション別に分解） | ドメイン知識+システム知識+実装仕様にまたがる |
+| 非機能要件（SLA・パフォーマンス） | システム知識 | インフラ構成・制約の記述 |
+| テスト仕様 | 実装仕様 | エンジニアが実装・検証に使う詳細 |
+| 画面仕様（UI spec） | ドメイン知識 | 業務フロー・操作の定義 |
+| API仕様書 | 実装仕様 | エンドポイント・リクエスト/レスポンスの詳細 |
+| ER図・テーブル設計 | システム知識 | データ構造・関連の記述 |
+| デプロイ手順 | 操作手順（runbook） | 環境操作の手順 |
+| リリースノート | 意思決定記録 | 変更の背景・影響の記録 |
 
-### Layer 2: Processing Decision (What to do?)
+### 層2: 処理方針（どうするか）
 
-| Decision | Definition | Conditions |
-|----------|------------|-----------|
-| **Promote** | Integrate summary version into knowledge/ or workspace/ | Referenced across multiple sessions + knowledge confirmed |
-| **Discard** | Delete temporary notes, duplicates, obsolete content (see "Discard Criteria" below for details) | Content merged elsewhere or information outdated |
-| **Hold** | Keep in reports/ (waiting for decision maker judgment) | Future plans, improvement proposals (To-Be) requiring decision maker approval |
+| 方針 | 定義 | 条件 |
+|------|------|------|
+| **昇格** | knowledge/ または workspace/ に要約版を統合 | 複数セッションで参照される + 知識として確定 |
+| **廃棄** | 一時メモ・重複・陳腐化済みを削除（詳細は下記「廃棄判定の詳細」参照） | 他ファイルに統合済み or 情報が古い |
+| **保留** | reports/ に保持（オーナーの意思決定待ち） | 将来計画・改善提案（To-Be）でオーナーの判断が必要 |
 
-### Promotion Decision Criteria (Purpose-Based)
+### 昇格判定基準（目的ベース）
 
-| Investigation Purpose | Processing Decision | Decision Maker |
-|--------|------------|--------|
-| Current spec survey (As-Is) | **Immediate promotion** | Shogun (General) / Ashigaru (Worker) |
-| Future plans, improvement proposals (To-Be) | **Hold** (promote after Uesama (Lord) approval) | Uesama (Lord) |
-| One-time investigation | **Discard candidate** (discard if no value) | Shogun (General) |
+| 調査目的 | 処理方針 | 判断者 |
+|---------|---------|--------|
+| 現行仕様調査（As-Is） | **即時昇格** | 実行者 |
+| 将来計画・改善提案（To-Be） | **保留**（オーナーの意思決定後に昇格） | オーナー |
+| 1回限りの調査 | **廃棄候補**（価値がなければ廃棄） | 実行者 |
 
-### Discard Criteria
+### 昇格の必須確認条件（CLAUDE.md・knowledge/README.md正本）
 
-#### 4 Conditions for Discard
+上記の目的ベース区分に加え、昇格を実行する前に以下の3条件を全て確認すること。3条件を満たさない場合は即座に昇格を実行してはならない。
 
-| Condition | Definition | Verification Method |
-|-----------|------------|-------------------|
-| **Merged** | Content has been integrated into existing knowledge/ files | grep knowledge/ for keywords from the original file. 5+ hits AND visual confirmation of content coverage |
-| **Obsolete** | Documented information has diverged from current code/specifications | Verify whether file paths, class names, and method names mentioned in the document exist in current codebase |
-| **Duplicate** | Another file already documents the same information | Compare file names, headings, and content similarity. Discard candidate at 80%+ content overlap |
-| **Temporary note** | Session working notes with no value for persistence | Content is bullet-point-only, TODO/memo format, no dates, or context is unclear |
+**条件1: 複数セッションで参照される見込みがあるか**
+- 1セッション限定の調査・一時的な検討結果ではないか確認
+- 継続的に参照される知識であることを確認
 
-#### Discard Prohibitions
+**条件2: 知識として確定しているか（推定ではないか）**
+- 「〜の可能性がある」「推測では」といった曖昧な表現が主体ではないか確認
+- コード・規約・実装から確認済みの事実であることを確認
 
-1. **No deletion of files created within 2 weeks**: Files less than 2 weeks old are marked as discard candidates only. Do not delete immediately (they may be referenced across sessions)
-2. **No deletion of referenced files**: Files linked from other Markdown files (`[text](path)` format) must not be deleted without first updating the referencing files
-3. **No deletion based solely on automated judgment**: Do not finalize discard based on grep results or filename similarity alone. Always require human confirmation (Shogun (General) or Uesama (Lord))
+**条件3: 統合先となる特定のknowledge/ファイルが存在するか**
+- 昇格先のknowledge/ファイルが実在することを確認
+- 統合先が不明な場合はオーナーに確認し、新規ファイル作成の要否を判断する
 
-#### Fallback
+**実行手順**:
+1. CLAUDE.md 第3節「§3」に記載の分類（system/ / domain/ / quality/ / standards/ / runbooks/）から昇格先ディレクトリを決定
+2. knowledge/README.md「reports/ ライフサイクルルール」節の2.昇格（Promote）の条件を実測で確認
+3. 統合先ファイル `knowledge/[系統]/[ファイル名].md` が実在することを `ls` で確認
+4. 統合先ファイルが存在しない場合は、報告して新規作成の判断を待つこと
 
-When in doubt, do not delete. Add the following mark to the file header and report to Shogun (General):
+### 廃棄判定の詳細
+
+#### 廃棄判定の4条件
+
+| 条件 | 定義 | 判定方法 |
+|------|------|----------|
+| **統合済み** | 内容がknowledge/の既存ファイルに統合されている | 元ファイルのキーワードでknowledge/をgrep。ヒット5件以上かつ内容の網羅を目視確認 |
+| **陳腐化** | 記載情報が現行コード・仕様と乖離している | 記載のファイルパス・クラス名・メソッド名が現在のコードベースに存在するかを確認 |
+| **重複** | 同一情報を記述する別ファイルが既に存在する | ファイル名・見出し・内容の類似度を確認。80%以上の内容重複で廃棄候補 |
+| **一時メモ** | セッション中の作業メモで永続化する価値がない | ファイル内容が箇条書きのみ、TODO/メモ形式、日付がなく文脈が不明 |
+
+#### 廃棄の禁止事項
+
+1. **2週間以内に作成されたファイルの削除禁止**: 作成から2週間未満のファイルは廃棄候補にマークするのみ。即座に削除しない（セッション間で参照される可能性がある）
+2. **被参照ファイルの削除禁止**: 他のMarkdownファイルからリンク（`[テキスト](パス)` 形式）されているファイルは、リンク元の更新なしに削除しない
+3. **自動判定のみでの削除禁止**: grep結果やファイル名の類似度だけで廃棄を確定しない。必ずオーナーの確認を経ること
+
+#### フォールバック
+
+迷ったら削除しない。ファイル先頭に以下のマークを付けて報告する:
 
 ```
-> **Discard candidate**: [reason in one line] (YYYY-MM-DD classified by Ashigaru (Worker))
+> **廃棄候補**: [理由を1行で記載]（YYYY-MM-DD 判定）
 ```
 
-### Naming Convention (Prefixes)
+### 命名規則（接頭辞）
 
-File names should make character and purpose immediately clear:
+ファイル名を見ただけで性格・用途がわかるよう、性格ごとの接頭辞を付与する。
 
-| Character | Prefix | Applied to |
-|-----------|--------|-----------|
-| System knowledge (bird's eye) | `birdseye_` | High-level overviews, architecture diagrams |
-| System knowledge (fish eye) | `fisheye_` | Time-series flows, process tracing |
-| System knowledge (worm's eye) | `wormseye_` | Implementation details, specification confirmation |
-| Quality records (bird's eye) | `birdseye_` | Risk overview |
-| Quality records (worm's eye) | `wormseye_` | Distortion pattern details |
-| Domain knowledge (bird's eye) | `birdseye_` | Business process overview |
-| Domain knowledge (fish eye) | `fisheye_` | Business workflows, time-series processes |
-| Domain knowledge (worm's eye) | `wormseye_` | Business rules, term definitions, detailed specs |
-| Decision records | `adr_` | ADR-format decision records |
-| Implementation specs | `spec_` | Engineer-readable detailed specifications |
-| Runbooks | `runbook_` | Environment setup, operational procedures |
-| Standards & guidelines | `standard_` | Checklists, maturity models, review rules |
+| 性格 | 接頭辞 | 付与対象 |
+|------|--------|---------|
+| システム知識（鳥の目） | `birdseye_` | 全体俯瞰・構造把握 |
+| システム知識（魚の目） | `fisheye_` | 時系列フロー・プロセス追跡 |
+| システム知識（虫の目） | `wormseye_` | 実装詳細・仕様確認 |
+| 品質記録（鳥の目） | `birdseye_` | リスク全体俯瞰 |
+| 品質記録（虫の目） | `wormseye_` | 歪みパターン詳細 |
+| ドメイン知識（鳥の目） | `birdseye_` | ビジネスプロセス全体俯瞰 |
+| ドメイン知識（魚の目） | `fisheye_` | 業務フロー・時系列プロセス |
+| ドメイン知識（虫の目） | `wormseye_` | ビジネスルール・用語定義・詳細仕様 |
+| 意思決定記録 | `adr_` | ADR形式の意思決定記録 |
+| 実装仕様 | `spec_` | エンジニア向け詳細仕様 |
+| 操作手順 | `runbook_` | 環境構築・運用手順 |
+| 評価基準・規約 | `standard_` | チェックリスト・成熟度モデル・規約 |
 
----
+### SEM-XX（セマンティックモデル）命名例外
 
-## Character Classification Standards
+`knowledge/domain/semantic/` 配下の `SEM-XX_<ドメイン名>_domain_model.md` ファイルは、current-semantic スキルが定義する公式命名規則に従い、上記の接頭辞（birdseye_/fisheye_/wormseye_）の付与対象からは除外する。
 
-### Criteria for Domain Knowledge Classification
+**判定基準**:
+- ドメイン知識としての性格判定は該当するが、命名規則（接頭辞）の付与・rename 対象からは除外
+- SEM-XX ファイルが既に存在する場合、接頭辞なしの「SEM-XX」命名のまま保持すること
+- SEM-XX ファイルを移動・rename する場合でも、SEM-XX 番号を含む命名規則は保全すること
 
-- Confirmed facts, business rules, term definitions
-- Low likelihood of change (exclude items managed in database master)
-- Basic terms and classification systems referenced by multiple engineers
-- Includes historical context of "why it's this way"
-- Code-independent (exists and makes sense without code)
-
-### Criteria for System Knowledge Classification
-
-- System structure (repository configuration, connection methods, infrastructure)
-- Flows (business flows, data flows, processing sequences)
-- I/O interfaces, external integration specifications
-- System structure/connection/infrastructure facts ("this is how it's configured" not "how we should configure it")
-
-### Criteria for Quality Records Classification
-
-- Code distortions and technical debt patterns
-- Risk assessment and impact analysis results
-- Diagnostic/audit reports
-- Describes "what is the problem" and "what is the risk" (not structural explanation)
-
-### Criteria for Decision Records Classification
-
-- Multiple options evaluated and one selected
-- Decision context, rationale, and consequences documented
-
-### Criteria for Implementation Specs Classification
-
-- Detail level: engineers can implement/fix immediately
-- API specs, validation rules, error handling
-- Processing flow and algorithm details
-- Directly tied to code implementation (assumes specific Controller/Service/method)
-- Remediation plans for quality risks include implementation details
-
-### Criteria for Runbooks Classification
-
-- Records "who/when/which procedure"
-- Covers environment setup, deployment, troubleshooting, operational procedures
-- Written as repeatable procedures (action description, not knowledge explanation)
-
-### Criteria for Standards & Guidelines Classification
-
-- Defines "how to evaluate" and "what to check"
-- Review rules, checklists, maturity models, quality standards
-- Functions as "measuring stick" for evaluating other documents
-
-### Priority Classification Rule for Multiple Matches
-
-When a document matches multiple character conditions, classify in this order:
-
-1. **"Does it exist independent of code?"**: Exists without code → Domain knowledge. Depends on code implementation details → Implementation specs
-2. **"Is it a problem record or structure record?"**: Problem/risk/debt record → Quality records. Structure/mechanism record → System knowledge
-3. **"Is it procedure description or knowledge description?"**: Procedure/operation description → Runbooks. Concept/specification description → use 1-2 above
-4. **When in doubt, consult Shogun (General)**
-
-#### PRD (Compound Document) Decomposition Rule
-
-PRDs span multiple characters. Decompose by section during promotion:
-
-| PRD Section | Promotion Target Character |
-|-----------|-----------|
-| Business requirements, term definitions | Domain knowledge |
-| System configuration, architecture | System knowledge |
-| API specs, database design | Implementation specs |
-| Non-functional requirements | System knowledge |
-| Screen specs, operation flow | Domain knowledge |
+**根拠**: `/current-semantic` スキル定義における成果物パス指定（`knowledge/domain/semantic/SEM-XX_<ドメイン名>_domain_model.md`）が唯一の正本であり、他スキルからの rename 対象ではない
 
 ---
 
-## Promotion Rules
+## 性格判定の基準
 
-- Integrate **summary version** into knowledge/ file (not full copy of reports/ content)
-- Can **delete** the reports/ original file, with conditions:
-  - Summary version in promotion target includes investigation **facts** and **conclusions** (no need to re-read the original)
-  - Execute git commit before deletion for history traceability
-- If not deleting, prepend to the original: `> **Promoted**: integrated into knowledge/xxx/yyy.md (YYYY-MM-DD)`
-- When creating new files, apply naming convention (prefixes) by character
+### ドメイン知識と判定する条件
+- 確定済みの事実・ビジネスルール・用語定義である
+- 変更可能性が低い（DBマスタで管理される変動値は除外）
+- 複数エンジニアが参照する基本用語・分類体系
+- 「なぜそうなっているか」の歴史的背景を含む
+- コードの実装詳細に依存しない（コードがなくても成立する知識）
+
+### システム知識と判定する条件
+- システムの構造（リポジトリ構成、接続方式、インフラ構成）を記述
+- フロー（ビジネスフロー、データフロー、処理シーケンス）を記述
+- I/Oインターフェース、外部連携仕様を記述
+- システムの構造・接続・インフラ構成を記述（個別の問題・リスクではなく、「こうなっている」という事実）
+
+### 品質記録と判定する条件
+- コードの歪み・技術的負債のパターンを記述
+- リスク評価・影響度の分析結果
+- 診断レポート・監査結果
+- 「何が問題か」「何がリスクか」を記述（構造の説明ではなく、問題の指摘）
+
+### 意思決定記録と判定する条件
+- 複数の選択肢から1つを選んだ経過が記載
+- 決定の背景（Context）・根拠（Rationale）・影響（Consequences）がある
+
+### 実装仕様と判定する条件
+- エンジニアが読んで即座に実装・修正できるレベルの詳細
+- API仕様、バリデーションルール、エラーハンドリング
+- 処理フロー・アルゴリズムの詳細
+- コードの実装に直接紐づく（特定のController/Service/メソッドを前提とする）
+- 品質リスク起因の修正計画（remediation）も実装仕様に含まれる。ただし「修正提案（何をするか）」と「実装仕様（どう実装するか）」を分けて扱うこと:
+  - 歪みパターンへのリンク・リスク評価が主体 -> 品質記録
+  - 修正前後のコード差分・テストコード・実装手順が主体 -> 実装仕様
+
+### 操作手順（runbook）と判定する条件
+- 「誰が・いつ・どの手順で操作するか」が記述されている
+- 環境構築・デプロイ・トラブルシューティング・運用オペレーションを扱う
+- 再現可能な手順として書かれており、知識の説明ではなく行動の記述である
+
+### 評価基準・規約と判定する条件
+- 「どう評価するか」「何をチェックするか」の基準を定義
+- レビュー規約・チェックリスト・成熟度モデル・品質基準
+- 他のドキュメントを評価するための「ものさし」として機能
+
+### 複数性格に該当する場合の優先判定ルール
+
+1つのドキュメントが複数の性格条件に合致する場合、以下の順序で判定する:
+
+1. **「コードと独立して存在するか」**: コードがなくても成立する知識 -> ドメイン知識。コードの実装詳細に依存 -> 実装仕様
+2. **「問題の記録か、構造の記録か」**: 問題・リスク・負債の記録 -> 品質記録。構造・仕組みの記録 -> システム知識
+3. **「行動の記述か、知識の記述か」**: 手順・操作の記述 -> 操作手順。概念・仕様の記述 -> 上記1-2で判定
+4. **迷ったらオーナーに確認**
+
+#### PRD（複合ドキュメント）の分解ルール
+
+PRDは複数性格にまたがる複合ドキュメントである。昇格時にセクション別に分解する:
+
+| PRDセクション | 昇格先性格 |
+|-------------|-----------|
+| ビジネス要件・用語定義 | ドメイン知識 |
+| システム構成・アーキテクチャ | システム知識 |
+| API仕様・DB設計 | 実装仕様 |
+| 非機能要件 | システム知識 |
+| 画面仕様・操作フロー | ドメイン知識 |
 
 ---
 
-## Execution Flow
+## 昇格時のルール
+
+- 昇格先のknowledge/ファイルに**要約版**を統合する（全文コピーではない）
+- reports/の元ファイルは**削除可**。ただし以下を条件とする:
+  - 昇格先に調査で発見した**事実**と**結論**が含まれていること（元のreportsを読み返す必要がない状態）
+  - 削除前にgit commitを行い、履歴で追跡可能にすること
+- 削除しない場合は先頭に `> **昇格済み**: knowledge/xxx/yyy.md に統合（YYYY-MM-DD）` を追記
+- 新規ファイル作成時は性格ごとの命名規則（接頭辞）を適用
+
+---
+
+## 実行フロー
 
 ```mermaid
 flowchart TD
-    A["1. Obtain target file list"] --> B["2. Classify each file by character"]
-    B --> C["3. Decide processing action (promote / discard / hold)"]
-    C --> D["4. Uesama (Lord) confirms (classification, filing plan)"]
-    D --> E{Uesama approval}
-    E -->|Rejected| F["End"]
-    E -->|Approved| G{Large scale?}
-    G -->|10+ files| H["Consult Karo (Chief Retainer / Planner)"]
-    G -->|10 or fewer| I["Delegate to Ashigaru (Foot Soldier / Worker)"]
-    H --> I
-    I --> J["Execute: place files + assign marks"]
-    J --> K["Report"]
+    A["1. 対象ファイル一覧取得"] --> B["2. 各ファイルの性格を判定"]
+    B --> C["3. 処理方針を決定（昇格/廃棄/保留）"]
+    C --> D["4. オーナーに確認（分類結果・配置方針）"]
+    D --> E{オーナーの判断}
+    E -->|却下| F["終了"]
+    E -->|承認| J["5. 配置実行 + マーク付与"]
+    J --> K["6. 報告"]
 ```
 
 ---
 
-## Common Rules
+## 配置実行の手順
 
-### Language and Tone
+配置実行（ファイル移動・rename・廃棄）を行う場合、以下の手順に従うこと。
 
-Clear, professional reporting with business etiquette. Clearly state OK/NG, explicitly state what is unclear.
+### 1. 移動実行前の確認手順（DO-9）
 
-### Subject-First Rule
+移動・rename を実行する前に、以下の3点を確認し、異常が検出された場合は処理を中断して報告する。
 
-When describing domain terms and flag names, always explicitly state "whose/what".
+**確認1: 移動元ファイルの実在確認**
+```bash
+ls -l <移動元ファイルパス>
+# または
+find knowledge/ reports/ -name "<ファイル名>"
+```
+- 移動元が存在しない場合は処理中止して報告
 
-### References
+**確認2: 移動先パスの同名ファイル衝突確認**
+```bash
+ls <移動先ディレクトリ>/<移動先ファイル名>
+```
+- 同名ファイルが既に存在する場合は処理中止。上書きせず、報告して判断を待つ
 
-- Source code citations: `app/Services/xxx.php:45-67`
-- Background knowledge: referenced by `knowledge/domain/` file names
+**確認3: 移動元・移動先ディレクトリの実在確認**
+```bash
+ls -ld <移動元ディレクトリ>
+ls -ld <移動先ディレクトリ>
+```
+- いずれかが存在しない場合は処理中止して報告
 
-### Handling Prices and Variable Values
+### 2. 移動・rename 時のリンク更新（DO-10）
 
-- Do not document current prices (DB is source of truth)
-- Formulas and logic are OK
+ファイルを移動・rename する場合、他のファイルからのリンク参照が切れないようにリンク元を更新する。
 
-### Diagram Standards
+**リンク切れの検出と更新**:
+```bash
+# 移動元のファイル名を含むリンクを全件洗い出し
+grep -rln "<旧ファイル名>" knowledge/ CLAUDE.md .claude/skills/ workspace/
+```
 
-- Never use emoji
+**更新手順**:
+1. 上記コマンドで出力されたファイル（リンク元）を全て特定
+2. 各リンク元ファイルの当該リンクを「新パスへ更新」
+3. 更新なしに移動・rename を完了しないこと
 
-#### mermaid diagrams
+**記載位置の決定**: 既存の「廃棄の禁止事項 2. 被参照ファイルの削除禁止（L103）」と同様に、リンク保護を重視
 
-| Diagram type | Use case | Recommended character |
-|---|---|---|
-| `flowchart` | Bird's-eye view, dependency map, branching logic | birdseye_ |
-| `sequenceDiagram` | API call, batch processing, time-series flow | fisheye_, implementation specs |
-| `stateDiagram` | Status transitions | domain knowledge, quality records |
-| `erDiagram` | Table relations, data model | wormseye_, implementation specs |
+### 3. git mv による履歴保全（DO-13）
+
+knowledge/ 内のファイル移動には `git mv` を使用し、rename 履歴を git に保全する。
+
+**実行方法**:
+```bash
+git mv <旧パス> <新パス>
+# 例: git mv knowledge/domain/old_name.md knowledge/domain/new_name.md
+```
+
+**禁止事項**:
+- 単純な `mv` コマンド後の個別 `git add` / `git rm` は使用しない
+- `git mv` を使うことで、git log・git blame で移動履歴を追跡可能にする
+
+### 4. 段階実行と中間チェックポイント（DO-12）
+
+対象ファイルが多い場合は、分割して実行し、異常検知時に処理を中断する。
+
+**段階実行の基準**:
+- **対象ファイル 30件以下**: 一括実行可
+- **対象ファイル 30件超**: 10件程度ごとにバッチを区切り、各バッチ完了後に処理状況を報告
+
+**各バッチ完了後の確認報告（必須）**:
+- 処理件数: 「XX件目（バッチ1）完了」のように明示
+- エラー件数: 衝突・存在確認失敗等の異常が発生した場合は全件報告
+- 例: 「バッチ1（1-10件）: 9件完了、1件存在確認失敗で中止。確認待ち」
+
+**異常時の処理中止（重要）**:
+- 想定外の衝突、件数の不一致、リンク更新漏れ等の異常を検知した場合、直ちに処理を中断
+- 処理を継続せず、異常内容を報告して指示を待つ
+
+**並列に分割する場合（整理が大規模な場合）**:
+- ディレクトリ単位で担当を分割する
+- **禁止**: 同一ディレクトリを複数のコンテキストに同時に担当させない（競合・漏れの原因）
 
 ---
 
-## I/O Specification
+## 取り消し手順（DO-11）
+
+誤った移動・rename・廃棄を実行してしまった場合、以下の手順で復元する。
+
+### 誤操作の復元方法
+
+**方法1: 直前のコミットから復元（推奨）**
+
+操作直後にコミットしていた場合、以下で復元可能。
+
+```bash
+git revert <commit-SHA>
+```
+
+- `git log --oneline -n 5` で当該コミットの SHA を確認
+- `git revert` により、当該コミットの変更を逆転させた新規コミットを作成
+- 復元後、報告し原因を記録すること
+
+**方法2: 特定ファイルのみ復元**
+
+複数ファイルを扱っている場合、特定ファイルのみ復元したいときは以下を使用。
+
+```bash
+git show <直前のcommit>:<ファイルパス> > <ファイルパス>
+```
+
+- 例: `git show HEAD~1:knowledge/domain/wrong_name.md > knowledge/domain/wrong_name.md`
+- `git checkout` / `git restore` は追跡対象外ファイルを消しうるためハーネスの guard が拒否する。`git show` で内容を書き戻す
+- このコマンドでワーキングツリーのみ復元される（ステージ未実施）
+- 復元後、必要に応じて新規コミットを作成
+
+### 復元後の報告（必須）
+
+誤操作を復元した場合、以下を報告する。
+
+1. **何が誤ったか**: 移動先の衝突、リンク切れ検出、その他
+2. **発見タイミング**: 移動直後か、後続の確認で発見したか
+3. **復元方法**: git revert / git show のいずれを使用したか
+4. **原因分析**: なぜこの誤操作が発生したか、防止策は何か
+
+---
+
+## 既存文書の更新（鮮度・深さ）
+
+knowledge/ の既存ファイルを、コードの変更や読者に合わせて更新する手順。振り分け（新規配置）と再整理（移動・rename）に続く第 3 の機能。
+
+### 観察と修正案の区別
+
+| 許可（観察） | 禁止（修正案） | 判定基準 |
+|------------|--------------|---------|
+| 「メソッド A は 3 箇所から呼ばれている」 | 「メソッド A を分割すべき」 | 「〜である」は許可。「〜すべき」は禁止 |
+| 「カラム X が廃止されている」 | 「カラム X を完全削除すべき」 | 事実記録は許可。修正指示は禁止 |
+
+更新後にファイル内で「〜すべき」「〜する必要がある」を grep し、該当なしを確認する。
+
+### 更新手順
+
+1. 現在状態の査定: 対象ファイルの記載と現コードの差分を確認し、`DOC_UPDATE_MAP.md`（リポジトリ直下）で同時に更新すべき波及先（同じ事実を要約・索引している他ファイル）を決める。CLAUDE.md §5 の系統定義と矛盾する更新は着手前に報告する
+2. 更新: 全面書き換えか部分更新かを明示して書く。読者（developer / pm / onboarding）に応じた用語と詳細度にする
+3. 手順 1 で決めた波及先を同時に更新する（§0-4）
+4. Version を上げ、Last Updated を更新し、バージョン履歴に変更内容を書く。ファイル内のリンク先は `ls` で実在確認する
+5. 完了後に `/doc-check` を実行する
+
+### 止まる条件
+
+| 条件 | 対応 |
+|--------|------|
+| 指定された対象ファイルが存在しない | 更新せず、パスを確認して報告する |
+| 更新内容が CLAUDE.md §5 の系統定義と矛盾する（置き場が変わる更新） | 更新を保留し、再整理（移動）として扱うか報告する |
+| 記載を現コードで確認できない | 内容を書き換えず、その節の根拠レベルを D（未確認）に下げ、同じ事実を載せる他ファイルも同時に更新する（CLAUDE.md §0-4） |
+
+---
+
+## 共通ルール
+
+### 文書作成・更新時の規律
+
+- **既存文書の確認**: 書く前に `reports/` と `knowledge/` の既存ファイルを確認し、重複を避ける。更新か新規かは「同じ主題の文書が既にあるか」で決め、あれば更新する
+- **出典明示**: 情報の根拠（コード参照・調査結果）を明記する
+- **バージョン履歴**: 文書更新時はバージョン履歴を記載する
+- **記載パスの実在確認**: 新規に書くファイルパス・ディレクトリパスは事前に `ls` または `find` で実在を確認し、確認に用いたコマンドと結果を報告に併記する
+- **追記先の実在確認**: 既存文書に追記する場合、追記先の節名が実在することを確認してから書く
+- **定義と参照の区分**: 新しい語句を追加する際、それが「定義」（その場で新規に説明を与える）か「参照」（既存の定義箇所を指す）かを明示する
+- **集計内訳の検証**: 件数・集計値・分類件数は転記元から引き写さず、元の列挙から独立して数え直して確定する。対になる集計値（X ファイル・Y 箇所）は要約側にも列挙を併記する
+
+### 主語明示ルール
+ドメイン用語・フラグ名の説明には必ず「誰の・何の」を明示する。
+
+### 参照の明示
+- 引用元コードは `app/Services/xxx.php:45-67` の形式
+- 前提知識は `knowledge/domain/` のファイル名で参照
+
+### 価格・変動値の扱い
+- 「現在の価格は100円」は書かない（DBが真実の源）
+- 計算式・ロジックはOK
+
+### 図表の標準
+
+#### mermaid図
+
+| 図の種類 | 用途 | 推奨する性格 |
+|---------|------|------------|
+| `flowchart` | 鳥瞰図・依存関係マップ・処理分岐 | birdseye_系 |
+| `sequenceDiagram` | API呼び出し・バッチ処理フロー・時系列 | fisheye_系、実装仕様 |
+| `stateDiagram` | ステータス遷移 | ドメイン知識、品質記録 |
+| `erDiagram` | テーブル関連・データモデル | wormseye_系、実装仕様 |
+
+---
+
+## I/O仕様
 
 ### INPUT
-| Type | Content | Required/Optional |
-|------|---------|-----------|
-| Target scope | reports/ or knowledge/ file path | Required |
-| /doc-check results | Promotion candidates, placement errors | Optional (improves accuracy if provided) |
+| 種別 | 内容 | 必須/任意 |
+|------|------|-----------|
+| 対象パス | reports/ または knowledge/ のファイルパス | 必須 |
+| /doc-check結果 | 昇格候補リスト・配置誤り一覧 | 任意（あれば精度向上） |
 
 ### OUTPUT
-| Type | Format | Destination |
-|------|--------|-------------|
-| Organization result report | Markdown | reports/ + stdout |
-| Filed files | knowledge/ or workspace/ | Character-specific storage location |
+| 種別 | 形式 | 出力先 |
+|------|------|--------|
+| 振り分け結果レポート | Markdown | reports/ + stdout |
+| 配置済みファイル | knowledge/ または workspace/ | 性格別の格納先 |
 
-### Prerequisites
-- knowledge/ directory structure is established
-- Promotion rules (README.md v3.2) are accessible
+### 前提条件
+- knowledge/ のディレクトリ構成が整っていること
+- 昇格ルール（README.md v3.2）を参照可能なこと
 
-### Downstream Skills (Pipeline)
+### 後続スキル（パイプライン）
 
-| Skill | Condition | Instruction |
-|-------|-----------|-------------|
-| `/doc-check` | When file moves or renames occurred | **Running `/doc-check` after organization is mandatory and must not be skipped.** Report to Shogun (General) for approval, then execute |
-| `/doc-update` | When freshness verification of promoted files is needed | Execute after `/doc-check` completes; propose to Shogun (General) and await judgment |
+| スキル | 条件 | 命令 |
+|--------|------|------|
+| `/doc-check` | ファイル移動・rename が発生した場合 | 整理完了後に `/doc-check` を実行する（省略しない） |
 
-> **Fallback**: If prerequisites are not met, report to leader and await further instructions
+> **フォールバック**: 前提条件が成立しない場合は報告して指示を待つ
 
 ---
 
-## Related Skills
 
-| Skill | Relationship |
-|--------|-------------|
-| `/doc-check` | **Upstream**: Diagnosis results (promotion candidate list) used as input |
-| `/doc-update` | **Downstream**: Freshness management of promoted knowledge/ files |
-| `/current-spec` | **Source**: Investigation results output to reports/, then input to doc-organize |
+## 関連スキル
+
+| スキル | 関係 |
+|--------|------|
+| `/doc-check` | **前工程**: 診断結果（昇格候補リスト）を入力として使える |
+| `/current-spec` | **上流**: 調査結果がreports/に出力され、doc-organizeの入力になる |
+
+---
+
+## バージョン履歴
+
+| 日付 | Version | 変更内容 |
+|------|:-------:|---------|
+| 2026-08-08 | 1.1 | スキル定義精読診断により7件を反映。DO-1 昇格判定基準に正本3条件（複数セッション参照見込み・知識として確定・統合先ファイル実在）を必須確認として追記し、統合先不在時の将軍確認フローを明記。DO-4 SEM-XX ファイルを接頭辞付与対象から除外し、current-semantic での公式命名規則を保全。DO-9/DO-13 移動実行前の3点確認手順（存在確認・衝突検出・ディレクトリ確認）と git mv による履歴保全を追記。DO-10 リンク更新手順を追記（従来は削除時のみ保護規定があり移動時は無防備）。DO-11 誤操作の復元手順を新設（git revert/git checkout）。DO-12 対象ファイル30件超の場合の段階実行と中間チェックポイント、異常時中止条件、分割委任ルールを追記 |
+| 2026-03-26 | 1.0 | 初版作成 |
+| 2026-08-28 | 2.1 | doc-update を「既存文書の更新（鮮度・深さ）」節として統合 |
+| 2026-08-27 | 2.0 | 役割分担・F002・分割委任・パスエイリアス表を削除。人間側の呼称をオーナーに統一。文書作成・更新時の規律（旧 ashigaru-scribe の必須ルール）を共通ルールへ統合。復元手順の git checkout を git show に変更 |

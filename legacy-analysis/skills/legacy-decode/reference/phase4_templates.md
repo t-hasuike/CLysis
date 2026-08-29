@@ -1,113 +1,135 @@
-# Phase 4 Template Groups -- Deliverable Creation (Scribe Phase)
+# Phase 4 テンプレート群 — 成果物化
 
-> **Created**: 2026-06-01
+> **作成日**: 2026-06-01
 
-Converts Phase 3 APPROVED deliverables into final deliverables. Handled by Ashigaru (scribe).
+Phase 3 で APPROVED 判定を受けた成果物を最終成果物へと変換する。
 
-## 4.1 Reverse-Engineered Spec Template
+## 4.1 逆生成仕様書テンプレート
 
-Target: `knowledge/domain/[feature-area]/reverse_engineered_spec_[feature-name].md`
+対象: `knowledge/domain/[PR番号]_[機能]/reverse_engineered_spec_[機能名].md`
 
 ```markdown
-# Reverse-Engineered Specification: [Feature Name / API Name]
+# 逆生成仕様書: [機能名・API名]
 
 > **Version**: 1.0
-> **Generated**: YYYY-MM-DD
-> **Target Repository**: [repository name]
-> **Target Version**: main branch at YYYYMMDD
-> **Investigator**: ashigaru-investigator
-> **Auditor**: metsuke (Metsuke Inspector)
+> **生成日**: YYYY-MM-DD
+> **対象リポジトリ**: [リポジトリ名]
+> **対象バージョン**: main branch at YYYYMMDD
+> **調査者**: investigator
+> **監査者**: doc-reviewer
 
-## Overview
-[Describe the purpose of the feature in 1-2 sentences]
+## 概要
+[1-2文で機能の目的を記述]
 
-## Input Interface
-- API endpoint (Method, Path, authentication)
-- Input value constraints (required fields, types, value ranges)
+## 入力インターフェース
+- API エンドポイント (Method, Path, 認証)
+- 入力値の制約 (必須フィールド、型、値の範囲)
 
-## Business Logic
-- Step 1-N: Explanation with code line numbers for each step
+## ビジネスロジック
 
-## Output Interface
-- Normal response
-- Side effects (S3 / email / batch, etc.)
+| # | ステップ | 説明 | 状態 | 根拠 |
+|---|---------|------|------|------|
+| 1 | ... | コード行番号付き説明 | 確認済み | ファイルパス:行番号 |
 
-## Error Handling
-- Behavior for each error scenario
+## 出力インターフェース
+- 正常系レスポンス
+- 副作用 (S3/メール/バッチ等)
 
-## Promises (Constraints) of Current Implementation
-[Quote Phase 2 analysis results]
+## エラーハンドリング
+- 各エラーシナリオの動作
 
-## Soft-delete Processing List
-| Table | Soft-delete column present | Filter applied in queries | Notes |
+## 現在の実装による約束（制約）
+[Phase 2 分析結果を引用]
+
+## 論理削除の扱い一覧
+| テーブル | 論理削除カラム有無 | 条件チェック | 備考 |
 |---------|:-:|:-:|--------|
-| ... | yes/no | yes/no/n-a | ... |
+| ... | ... | ... | ... |
 
-## References
-- [Source citations for code references]
+## 参照
+- [コード参照の出典]
 ```
 
-## 4.2 Technical Debt Catalog Entry Template
+## 4.2 技術的負債カタログエントリーテンプレート
 
-Target: `knowledge/domain/technical_debt_catalog.md`
+対象: `knowledge/domain/technical_debt_catalog.md`
 
 ```markdown
-## [Debt ID] Debt Name: [Pattern] Target
+## [負債ID] 負債名: [パターン] 対象
 
-**Severity**: [high/medium/low]
-**Complexity Score**: [0-10]
-**Technical Debt Type**: God Class / Direct DB Access / Tight Coupling / Insufficient Testing
-**Target File**: [path]
-**Line Range**: L###-###
+**重大度**: [高/中/低]
+**複雑度スコア**: [0-10]
+**技術的負債タイプ**: God Class / DB直参照 / 密結合 / テスト不足
+**対象ファイル**: [パス]
+**行番号範囲**: L###-###
 
-### Symptoms and Reality
-[File size / number of methods / mixed responsibilities / change reasons from git log]
+### 症状・実態
 
-### Impact Scope
-[Test complexity / propagation of changes / maintenance degradation]
+| 観点 | 内容 | 状態 | 根拠 |
+|------|------|------|------|
+| ファイルサイズ | ... | 確認済み | ファイルパス:行番号 |
+| メソッド数 | ... | 確認済み | ファイルパス:行番号 |
+| 責務の混在 | ... | 推測 | 検討理由 |
 
-### Position on Migration Priority Matrix
-- Business importance: [high/medium/low]
-- Technical debt severity: [high/medium/low]
-- Migration effect: [high/medium/low]
-- Migration cost: [high/medium/low]
+### 影響範囲
+[テスト複雑度 / 変更の波及 / 保守性低下]
 
-### Evidence
-- Investigator: ashigaru-investigator
-- Investigation date: YYYY-MM-DD
-- Source: reports/investigation/YYYYMMDD_[task-name]_phase2_analysis.md
+### 移行優先度マトリクス上の位置づけ
+- ビジネス重要度: [高/中/低]
+- 技術的負債の深刻度: [高/中/低]
+- 移行効果: [高/中/低]
+- 移行コスト: [高/中/低]
+
+### 根拠
+- 調査者: investigator
+- 調査日: YYYY-MM-DD
+- 出典: reports/investigation/YYYYMMDD_[任務名]_phase2_analysis.md
+- 状態: 確認済み / 推測 / 未調査
 ```
 
-## 4.3 Migration Priority Matrix Template
+## 4.3 移行優先度マトリクステンプレート
 
-Target: `knowledge/domain/migration_priority_matrix.md`
+対象: `knowledge/domain/migration_priority_matrix.md`
 
-Markdown + Mermaid diagram plotting on 2 axes (Y: business importance / X: technical debt severity).
+Markdown + Mermaid 図で2軸（Y: ビジネス重要度 / X: 技術的負債の深刻度）にプロット。
 
-Quadrant 1 (high x high) -> Priority A / Quadrant 2 (high x low) -> Priority B / Quadrant 3 (low x low) -> Priority C / Quadrant 4 (low x high) -> Priority B
+第1象限（高×高）-> 優先度A / 第2象限（高×低）-> 優先度B / 第3象限（低×低）-> 優先度C / 第4象限（低×高）-> 優先度B
 
-For each item, include "feature", "business importance", "technical debt", "migration effect", "migration cost", "judgment", and "evidence".
+各項目に「機能」「ビジネス重要度」「技術的負債」「移行効果」「移行コスト」「判定」「根拠」を明記。
 
-## 4.4 Continuous Update Checklist (Approach X)
+## 4.4 継続更新チェックリスト（方式X）
 
-When persisting deliverables from this skill (reverse-engineered specs, technical debt catalog, migration priority matrix) to knowledge/domain/, follow the "Continuous Update Approach X" below.
+本スキルの成果物（逆生成仕様書・技術的負債カタログ・移行優先度マトリクス）を knowledge/domain/ に永続化する際、以下の「継続更新方式X」に従う。
 
-**Pattern 6: Adding domain knowledge files**
-- Updating knowledge/README.md Part 4 (navigation link collection) is required
-- Create a `knowledge/domain/[feature-area]/` directory when creating new reports
-- Updating birdseye_system_overview.md Part 4 is recommended
+**パターン6: ドメイン知識ファイルの追加**
+- knowledge/README.md の Part 4（導線リンク集）を更新必須
+- 新規レポート作成時に `knowledge/domain/[PR番号]_[機能]/` ディレクトリを作成
+- birdseye_system_overview.md Part 4 の更新は推奨
 
-**Pattern 2 equivalent - separate operation: Linking to business process diagrams**
-- May require mandatory update to birdseye_business_process.md
-- Addition and modification of newly discovered business processes are independent update tasks on the wave map
+**パターン2相当の別操作: ビジネスプロセス図への連動**
+- birdseye_business_process.md への追加更新を必須とする場合あり
+- 新たに発見されたビジネスプロセスの追加・変更はwave_map 上では独立した更新タスク
 
-**Version updates for reverse-engineered specs**
-- When an existing spec is present and new Phase 0 findings exist, update the version tag (v1.0 -> v1.1)
+**逆生成仕様書のバージョン更新**
+- 既存の仕様書が存在する場合、新規 Phase 0 で追加発見があれば version タグを更新（v1.0 -> v1.1）
+
+## 4.5 ドキュメント乖離テンプレート
+
+各成果物の末尾に追加。コード実態と既存ドキュメント記述の食い違いを記録する。
+
+```markdown
+## ドキュメント乖離
+
+| 既存ドキュメント | 記述内容 | コード上の実際 | 根拠 |
+|---|---|---|---|
+| [ドキュメント名] | [記述内容] | [実際の動作] | [ファイルパス:行番号] |
+| （乖離なしの場合は「検出なし」と記載） | | | |
+```
 
 ---
 
-## Version History
+## バージョン履歴
 
-| Date | Version | Changes |
+| 日付 | Version | 変更内容 |
 |------|:-------:|---------|
-| 2026-06-01 | 1.0 | Initial creation. Separated Phase 4 template groups from SKILL.md. §4.5 source core mechanism grep verification retained in main body |
+| 2026-06-01 | 1.0 | 初版作成。SKILL.md から Phase 4 テンプレート群を分離。§4.5 原典中核機構 grep 検証は本体に保持 |

@@ -1,181 +1,194 @@
 ---
 name: cross-step-gap
-description: Detect inter-step dependency gaps from map documents. Systematically discover patterns that are correct within a single step but break down when viewed across the before-after relationship.
-argument-hint: "[target-scope: step-range / flag-name / table-name]"
+description: 工程間の前後依存の破綻を地図文書から検出する。工程ごとに閉じた中では正しいが、前後関係を見ると歪であるパターンを体系的に発見する。
+argument-hint: "[対象スコープ: ステップ範囲 / フラグ名 / テーブル名]"
 ---
 
-> This is a generic skill from [CLysis](https://github.com/t-hasuike/CLysis).
-> Terminology can be customized via `config/terminology.md`.
+# 工程間ギャップ検出スキル
 
-# /cross-step-gap -- Inter-Step Gap Detection Skill
+## 概要
 
-## Overview
+工程ごとには正しい処理が、前後関係（前提条件・後工程への渡し物）をまたぐと破綻する不整合を、地図文書を入力として体系的に検出する。
 
-Systematically detect inconsistencies where processing is correct within a single step but breaks down when crossing before-after relationships (preconditions and handoffs to downstream steps), using map documents as input.
+## /current-distortion との棲み分け
 
-## Distinction from /current-distortion
+| 観点 | /current-distortion | /cross-step-gap |
+|------|---------------------|-----------------|
+| 入力 | 実コード（PHP/SQL/設定） | 地図文書（fisheye/wormseye） |
+| 調査単位 | ファイル・関数・クラス | 工程（ビジネスステップ） |
+| 検出対象 | コード内の局所問題 | 工程間の前後依存の破綻 |
+| 出力の性質 | 実測事実 | 文書根拠の仮説（実コード確認推奨） |
 
-| Aspect | /current-distortion | /cross-step-gap |
-|--------|---------------------|-----------------|
-| Input | Actual code (PHP/SQL/config) | Map documents (business-flow/data-flow docs) |
-| Investigation unit | File / function / class | Step (business process step) |
-| Detection target | Local problems within code | Before-after dependency breakdowns across steps |
-| Nature of output | Empirical facts | Document-grounded hypotheses (code verification recommended) |
+### 役割の明確化
 
-### Role Clarification
+- **地図のみで完結する監査**: 工程間の前提条件と事後条件の突合。文書上の不整合を検出
+- **コードへの橋渡し**: 検出されたギャップに「実コード確認推奨」フラグを付与。/current-distortion で実コードレベルの検証に引き継ぐ
 
-- **Audit completable from documents alone**: Cross-checking preconditions and postconditions between steps. Detecting inconsistencies within documents.
-- **Bridge to code**: Attach "code verification recommended" flags to detected gaps. Hand off to /current-distortion for code-level verification.
-
-### Integration Pipeline
+### 連携パイプライン
 
 ```
-/cross-step-gap (document-driven, inter-step gap hypotheses)
-  -> verify high-confidence gap candidates in code
-/current-distortion (code-driven, implementation-level verification)
-  -> once remediation direction is established
+/cross-step-gap（文書起点・工程間ギャップ仮説）
+  → 高確度のギャップ候補をコード確認
+/current-distortion（コード起点・実装レベル確認）
+  → 修正方針が定まったら
 /create-pr --plan
 ```
 
-## Input Materials
+## 入力素材
 
-This skill requires the following three map documents as input. The user specifies the documents corresponding to the target project.
+このスキルは以下3つの地図文書を入力として必要とする。ユーザーは対象プロジェクトに対応するドキュメントを指定する。
 
-| Purpose | Required Document Characteristics | Check Items |
-|---------|-----------------------------------|-------------|
-| **Process definition** | Document describing all business process steps with preconditions and postconditions | Preconditions, postconditions, and dependencies for each step |
-| **Data flow** | Document illustrating data inflow/outflow per step in diagram or table format | Table/column dependencies, read-to-write ordering |
-| **Attribute/flag mapping** | Document describing which step sets each attribute/flag and which downstream steps reference it | Flag values and downstream branching behavior, mapping between setting steps and referencing steps |
+| 用途 | 求める文書の特徴 | 確認項目 |
+|------|---|---------|
+| **工程定義** | ビジネスプロセスの全工程を、前提条件・事後条件とともに記述した文書 | 各ステップの前提条件・事後条件・依存関係 |
+| **データフロー** | 工程ごとのデータ流入・流出を図解・テーブル形式で記述した文書 | テーブル/カラム間の依存関係・読み取り->書き込み順序 |
+| **属性・フラグマッピング** | システムで使用される属性/フラグが、どの工程で設定され、どの後工程で参照されるかを記述した文書 | フラグ値と後工程の振る舞い分岐・設定工程と参照工程の対応 |
 
-**Example (for [your project])**
-- Process definition: `[your-project-business-flow-doc]`
-- Data flow: `[your-data-flow-doc]`
-- Attribute/flag mapping: `[your-flags-doc]`
+**例**
+- 工程定義: `knowledge/system/03_behavior/fisheye_core_business_flow.md`
+- データフロー: `knowledge/system/03_behavior/fisheye_data_flow.md`
+- 属性・フラグマッピング: `knowledge/domain/wormseye_shared_flags_and_statuses.md`
 
-## Execution Steps
+## 実行手順
 
-### Phase 0: Map Document Freshness Check
+### Phase 0: 地図文書の鮮度チェック
 
-Check the Last Updated date of the three input documents.
+入力3文書の Last Updated を確認する。
 
-| Criterion | Action |
-|-----------|--------|
-| Within 30 days | Use as-is |
-| 30-90 days | Attach `[FRESHNESS WARNING]` tag to output. Treat results as reference values |
-| 90+ days | Report to leader and ask whether to run /doc-update first |
+| 基準 | 対応 |
+|------|------|
+| 30日以内 | そのまま使用 |
+| 30〜90日 | 「[鮮度注意]」タグを出力に付与。結果は参考値として扱う |
+| 90日以上 | 報告し /doc-organize（既存文書の更新）を先に実施するか判断を仰ぐ |
 
-### Phase 1: Expand Inter-Step Before-After Dependency Matrix
+### Phase 1: 工程間前後依存マトリクスの展開
 
-1. Extract "preconditions" and "postconditions (primary outputs)" for each step from the **process definition document**
-2. Generate a mapping table of "setting step" to "referencing step" for each flag/attribute from the **attribute/flag mapping document**
-3. Trace write-to-read dependencies between tables/columns from the **data flow document**
+1. **工程定義文書** から各ステップの「前提条件」と「事後条件（主な処理の出力）」を抽出
+2. **属性・フラグマッピング文書** からフラグ/属性の「設定工程」と「参照工程」の対応表を生成
+3. **データフロー文書** からテーブル/カラム間の書き込み->読み取り依存を追跡
 
-Output: Before-after dependency matrix (steps x flags/tables)
+出力: 前後依存マトリクス（ステップ × フラグ/テーブル）
 
-### Phase 2: Gap Detection
+### Phase 2: ギャップ検出
 
-Cross-check the before-after dependency matrix against five detection patterns:
+前後依存マトリクスに対し、5つの検知パターンで突合:
 
-## Detection Patterns
+**根拠ルール（必読）**: 本スキルの全成果物は `.claude/skills/_shared/evidence_rules.md` の3値ステータス（確認済み / 推測 / 未調査）と根拠書式に従うこと。根拠（ファイルパス:行番号）を提示できない項目を「確認済み」にしてはならない。
 
-### GP-01: Unsatisfied Precondition Handoff
+## 検知パターン
 
-**Definition**: A downstream step assumes "X has been set" as a precondition, but there are cases where the upstream step does not set X (unsetting in some conditional branch paths).
+### GP-01: 前提条件の未充足渡し
 
-**Distinction from GP-03**: GP-01 is "a path exists where the upstream step does not satisfy the condition" (path coverage issue). GP-03 is "the upstream step checked the condition, but the downstream step does not re-check the same condition" (condition inheritance omission).
+**定義**: 後工程が「X が設定済みであること」を前提とするが、前工程が X を設定しないケースがある（条件分岐の一部パスで未設定）
 
-### GP-02: Flag Meaning Drift (Setting Step vs. Referencing Step)
+**GP-03 との区別**: GP-01 は「前工程が条件を満たさないパスが存在する」（パス網羅の問題）。GP-03 は「前工程では条件を確認したが、後工程で同じ条件を再確認しない」（条件の引き継ぎ漏れ）
 
-**Definition**: The intent of the step that sets a flag differs from the interpretation of the step that references it. Tends to occur when COALESCE or indirect references are involved.
+### GP-02: フラグ意味のズレ（設定工程 vs 参照工程）
 
-### GP-03: Valid Condition Completed Within Step / Not Inherited by Downstream
+**定義**: フラグが設定された工程の意図と、参照した工程の解釈が異なる。COALESCE や間接参照が介在すると発生しやすい
 
-**Definition**: Step A filtered for "valid X" and processed accordingly, but when step B subsequently retrieves X, the same filtering condition is not applied.
+### GP-03: 有効条件の工程内完結・後工程非継承
 
-**Distinction from GP-01**: GP-03 is "the filtering condition does not propagate to downstream steps" (condition inheritance omission). GP-01 is "a path exists where the upstream step does not satisfy the condition in the first place" (precondition failure).
+**定義**: 工程 A で「有効な X」を絞り込んで処理したが、工程 B で改めて X を取得する際に同じ絞り込み条件が適用されない
 
-### GP-04: Dependency Chain Cognitive Load Explosion
+**GP-01 との区別**: GP-03 は「絞り込み条件が後工程に伝播しない」（条件の継承漏れ）。GP-01 は「そもそも前工程で条件を満たさないパスがある」（前提の不成立）
 
-**Definition**: Multiple flags and tables are serially dependent, and if any one is missing, downstream steps malfunction silently. Detects serial dependencies of 3 or more layers.
+### GP-04: 依存チェーンの認知負荷爆発
 
-### GP-05: Missing State Validation at Async Boundary
+**定義**: 複数のフラグ・テーブルが直列依存しており、1つでも欠落すると後工程が無音で誤動作する。3層以上の直列依存を検出対象とする
 
-**Definition**: There is no integrity check between synchronous and asynchronous steps (batch, etc.), and the completion of the synchronous step does not guarantee the executability of the asynchronous step.
+### GP-05: 非同期境界での状態検証欠如
 
-## Output Format
+**定義**: 同期工程と非同期工程（バッチ等）の間で状態の整合確認がなく、同期工程の完了が非同期工程の実行可能性を保証しない
 
-Save destination: `reports/YYYY.MM.DD_cross-step-gap_[scope].md`
+## 出力形式
+
+保存先: `reports/YYYY.MM.DD_cross-step-gap_[スコープ].md`
 
 ```markdown
-# Inter-Step Gap Detection Results -- [Scope]
+# 工程間ギャップ検出結果 — [スコープ]
 
-> Date: YYYY-MM-DD
-> Input document freshness: [OK / FRESHNESS WARNING / UPDATE REQUIRED]
+> 日付: YYYY-MM-DD
+> 入力文書の鮮度: [OK / 鮮度注意 / 要更新]
 
-## Detection Summary
+## 検出サマリー
 
-| ID | Pattern | Related Steps | Related Attributes/Tables | Severity | Code Verification |
-|----|---------|---------------|--------------------------|----------|------------------|
-| GAP-01 | GP-XX | Step X -> Y | [attribute name] | High/Medium/Low | Recommended / Not required |
+| ID | パターン | 関連工程 | 関連属性/テーブル | 重大度 | 実コード確認 | 状態 | 根拠 |
+|----|---------|---------|----------------|--------|------------|------|------|
+| GAP-01 | GP-XX | ステップX→Y | [属性名] | 高/中/低 | 推奨 / 不要 | 確認済み | ファイルパス:セクション |
 
-## Details
+## 詳細
 
-### GAP-01: [Title]
+### GAP-01: [タイトル]
 
-**Pattern**: GP-XX
-**Related Steps**: Step X ([step name]) -> Step Y ([step name])
-**Inconsistency Content**: [Cross-check result of preconditions and postconditions]
-**Document Evidence**: [Map document filename:section name]
-**Code Verification**: [If recommended, guidance on files/methods to verify]
+| 項目 | 内容 | 状態 | 根拠 |
+|------|------|------|------|
+| パターン | GP-XX | 確認済み | 文書ファイル名:セクション |
+| 関連工程 | ステップX→Y | 確認済み | 文書ファイル名:セクション |
+| 不整合の内容 | [前提条件と事後条件の突合結果] | 推測 / 確認済み | 文書ファイル名:セクション |
 
-## Before-After Dependency Matrix (mermaid)
+**文書根拠**: [地図文書のファイル名:セクション名]
+**実コード確認**: [推奨する場合、確認すべきファイル/メソッドの指針]
 
-(Visualize dependencies between steps)
+## 前後依存マトリクス（mermaid）
 
-## Cognitive Load Map
+（工程間の依存関係を可視化）
 
-(Visualize dependency chains where GP-04 applies)
+## 認知負荷マップ
+
+（GP-04 該当の依存チェーンを可視化）
 ```
 
-## Quality Checklist
+## 品質チェックポイント
 
-- [ ] Was document freshness checked (Phase 0)?
-- [ ] Does the before-after dependency matrix cover all steps?
-- [ ] Is the distinction between GP-01 and GP-03 not confused (verify definition distinction)?
-- [ ] Is output in "hypothesis" form rather than "fix instructions" (State observation phase compliance)?
-- [ ] Were "code verification recommended" flags appropriately attached?
-- [ ] Was the report saved to reports/ (F006)?
+- [ ] 入力文書の鮮度チェックを実施したか（Phase 0）
+- [ ] 前後依存マトリクスが全ステップを網羅しているか
+- [ ] GP-01 と GP-03 を混同していないか（定義の区別を確認）
+- [ ] 出力が「仮説」であり「修正指示」でないことを確認（状態把握フェーズ準拠）
+- [ ] 実コード確認推奨フラグを適切に付与したか
+- [ ] レポートを reports/ に保存したか
 
-## Prohibited Actions
+## 禁止事項
 
-- Do not write fix suggestions (state observation phase). Use "... is the case" form only.
-- Do not supplement with guesses for information not in map documents. If there is no document basis, state "no basis."
-- Do not produce findings that duplicate detection patterns (P1-P11) of /current-distortion. Delegate code-level issues to /current-distortion.
+- 修正提案を書くな（状態把握フェーズ）。「〜である」形式の記述のみ
+- 地図文書に記載のない情報を推測で補完するな。文書に根拠がなければ「根拠なし」と明記
+- /current-distortion の検知パターン（P1〜P11）と重複する指摘を出すな。コードレベルの問題は /current-distortion に委ねる
 
-## Fallback
+## フォールバック
 
-- If input documents are 90+ days old -> Report to leader and ask whether to run /doc-update first.
-- If the before-after dependency matrix cannot be generated (step preconditions undocumented) -> Report affected steps as "requires investigation." Do not fill in with guesses.
-- If no gaps are detected -> Report "none detected." Do not force gap discovery.
+- 入力文書が90日以上古い場合 -> 報告し /doc-organize（既存文書の更新）を先に実施するか判断を仰ぐ
+- 前後依存マトリクスが生成できない場合（工程の前提条件が未記載） -> 該当ステップを「要調査」として報告。推測で埋めない
+- 検出結果が0件の場合 -> 「検出なし」と報告。無理にギャップを見つけようとしない
 
-## Downstream Skills (Pipeline)
+## 後続スキル（パイプライン）
 
-| Skill | Condition | Instruction |
-|-------|-----------|-------------|
-| `/current-distortion` | When gaps with "code verification recommended" flag exist | Specify target files/methods for code verification |
-| `/doc-update` | When map document freshness is insufficient | Run document update first |
+| スキル | 条件 | 命令 |
+|--------|------|------|
+| `/current-distortion` | 「実コード確認推奨」フラグが付いたギャップがある場合 | 対象ファイル/メソッドを指定してコード検証 |
+| `/doc-organize` | 地図文書の鮮度が不足している場合 | 「既存文書の更新」節に従い対象文書の更新を先に実施 |
 
-## I/O Specification
+## I/O仕様
 
 ### INPUT
-
-| Type | Content | Required/Optional |
-|------|---------|-------------------|
-| Three map documents | Documents specified in the Input Materials section (process definition / data flow / attribute/flag mapping) | Required |
-| Investigation scope | Step range / flag name / table name | Optional (all steps when omitted) |
+| 種別 | 内容 | 必須/任意 |
+|------|------|-----------|
+| 地図文書3件 | 入力素材セクションで指定した文書（工程定義 / データフロー / 属性・フラグマッピング） | 必須 |
+| 調査スコープ | ステップ範囲 / フラグ名 / テーブル名 | 任意（省略時は全工程） |
 
 ### OUTPUT
+| 種別 | 形式 | 出力先 |
+|------|------|--------|
+| ギャップ検出レポート | Markdown | `reports/YYYY.MM.DD_cross-step-gap_[スコープ].md` |
 
-| Type | Format | Destination |
-|------|--------|-------------|
-| Gap detection report | Markdown | `reports/YYYY.MM.DD_cross-step-gap_[scope].md` |
+## ドキュメント乖離
+
+レポート末尾に以下のセクションを追加し、地図文書記述とコード実装の食い違いを記録する:
+
+```markdown
+## ドキュメント乖離
+
+| 地図文書の記述 | 実装側の現実 | 根拠ファイル | 状態 |
+|---|---|---|---|
+| [地図文書に記載の内容] | [実コードが示す動作] | [コード/文書ファイル:行番号] | 確認済み / 推測 |
+| （乖離なしの場合は「検出なし」と記載） | | | |
+```
