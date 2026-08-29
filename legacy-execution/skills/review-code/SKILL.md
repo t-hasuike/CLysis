@@ -1,504 +1,148 @@
 ---
 name: review-code
-description: Systematically review PR code quality and business perspective, providing approval judgment material.
-argument-hint: <PR number> [repository name] [review focus] [--ultrareview]
+description: アプリケーションコードの PR をレビューし、承認判断の材料を作る手順。実行者は code-reviewer（メインセッションは委任する）。
+argument-hint: <PR番号> [リポジトリ名] [レビュー観点]
 ---
 
-# PR Review Skill
+# PR レビュースキル
 
-## Overview
+## 概要
 
-Systematically review pull request code quality and business perspective, providing approval judgment material.
+Pull Request の差分をコード品質とビジネス観点でレビューし、承認 / 条件付き承認 / 修正必須 の判断と根拠を報告書にまとめる。実行者は `code-reviewer`。メインセッションは自分でレビューせず委任する（CLAUDE.md §8）。レビュー観点の表（CONVENTIONS.md の約束・同名衝突・テスト品質等）と重大度の定義は code-reviewer の定義に従い、本スキルは手順を定める。
 
-- Target: Pull Request diff code
-- Output: Approved / Conditional Approval / Changes Required + rationale
-- Position: Downstream of `/create-pr --plan`, quality gate before merge
+他スキルとの棲み分け: `/current-distortion` はコードの構造的歪みを領域単位で検出する。レビュー中に歪みパターンを見つけた場合は本スキル内で解決せず、報告して `/current-distortion` の実施を提案する。
 
-See config/terminology.md for term customization
-
-## Differentiation from Other Skills
-
-| Skill | Focus | When to Use |
-|-------|-------|-------------|
-| `/current-distortion` | Detect structural code distortions per scope (static analysis) | Independent of any PR |
-| `/review-code` | Review PR diff in context (dynamic, context-dependent) | At PR review time |
-
-If a distortion pattern is discovered during review, hand it off to `/current-distortion` rather than expanding the scope of this review.
-
-**F002 Rule (strict)**: Shogun must not perform the review directly. Always delegate to Ashigaru.
-
-## Review Target
+## レビュー対象
 
 $ARGUMENTS
 
-## Review Roles and Responsibilities
-
-| Role | Responsibility |
-|------|-----------------|
-| **Shogun (Leader)** | Approve review plan, make final judgment (Approved / Conditional Approval / Changes Required). Coordinate team and confirm escalations. |
-| **Karo (Planner)** | Formulate review plan (Step 1.5). Advise review direction (focus areas, judgment criteria) based on PR characteristics. Generate plan template output with all items filled. |
-| **Ashigaru (Worker)** | Execute review (Steps 1-5, 7). Follow karo's plan and direction; investigate and report code quality and business perspective. Classify findings (Category A vs B). |
-| **Metsuke (Inspector)** | Audit review results (Step 6). Independently verify quality, completeness, and appropriateness of ashigaru's report per planned scope. |
+## 手順
 
-## Review Flow
-
-```mermaid
-flowchart TD
-    A["Step 1 (Ashigaru): Get PR information"] --> B["Step 1.5 (Karo): Formulate review plan & advise direction"]
-    B --> C["Step 2 (Ashigaru): Reference domain knowledge - Dynamic scope"]
-    C --> D["Step 3 (Ashigaru): Code quality review"]
-    D --> E["Step 4 (Ashigaru): Business perspective review"]
-    E --> F["Step 5 (Ashigaru→Shogun): Overall evaluation & approval judgment"]
-    F --> G["Step 6 (Metsuke): Audit - Scope per plan"]
-    G --> H["Step 7 (Ashigaru): knowledge/ impact determination"]
-```
-
-> **Note**: When `--ultrareview` is specified, Step 5.5 (parallel multi-agent review) is inserted between Steps 5 and 6. See Step 5.5 for details.
-
-## Investigation Procedure
-
-### Step 1: Get PR Information (Ashigaru)
-- Retrieve PR overview, changed files, and diffs using GitHub MCP tool
-- Assess PR scale: file count, line changes, target repository
+### Step 1: PR 情報の取得と前提確認
 
-### Step 1.5: Formulate Review Plan & Advise Direction (Karo)
+- `gh api repos/{owner}/{repo}/pulls/{番号}` で state・merged・merged_at・base を取得し、報告書の冒頭に明記する。MERGED / CLOSED なら停止して報告する
+- 変更ファイル一覧は `gh api repos/{owner}/{repo}/pulls/{番号}/files` で取得する。ローカルの 2 ドット比較は使わない
+- `gh pr checks {番号}` で CI の状態を取得する
+- 変更ファイル数・変更行数・対象リポジトリを把握する
 
-Karo determines the PR's characteristics and formulates the plan:
-
-**PR Characteristics Assessment**:
-- Does the PR include domain rule changes?
-- Does it impact system structure (inter-repository, DB, API)?
-- Is it a fix for known architectural issues?
-- Is it part of a remediation plan?
-
-**Dynamic Scope Decision for Knowledge References**:
-
-| PR Characteristic | Reference Scope |
-|------------------|-----------------|
-| All PRs (baseline) | `knowledge/domain/` (domain knowledge for affected process) |
-| Domain rule changes | + Detailed review of relevant `knowledge/domain/` files |
-| Architecture fix | + `knowledge/quality/distortions/` |
-| Remediation-related | + `knowledge/quality/remediation/` |
-| System structure change | + `knowledge/system/02_structure/`, `knowledge/system/03_behavior/` |
-| Large impact scope | + `knowledge/system/04_change_impact/` |
-
-**Metsuke Audit Scope Decision**:
-
-| PR Scale | Metsuke Scope |
-|----------|--------------|
-| Small (single file, minor fix) | Lightweight: core checks only (type safety, security basics) |
-| Medium (multiple files, logic change) | Standard: + design quality, test coverage |
-| Large (10+ files, structural change) | Full audit: + business impact, release risk, architecture alignment |
-
-**Review Direction Guidance** (as appropriate):
-- What is the most critical aspect of this PR? (e.g., type safety risk, domain rule change)
-- Priority of judgment axes (e.g., security first, performance secondary)
-- Judgment criteria if ashigaru is uncertain
-
-**Ashigaru Composition**:
-- Small: Task tool (1 worker)
-- Medium: Ashigaru (1-2 workers)
-- Large: Consult CLAUDE.md "Team Composition Judgment Criteria"
-
-#### Karo Plan Output Template (Step 1.5 Deliverable)
-
-Karo must document the following and hand off to Ashigaru:
-
-| Item | Content |
-|------|---------|
-| PR Characteristic Classification | Domain rule change: Yes/No, System structure impact: Yes/No, Known distortion fix: Yes/No, Part of active remediation: Yes/No |
-| Reference Scope | Baseline references + additional file paths (prioritize by impact) |
-| PR Scale Judgment | Small/Medium/Large + specific rationale (file count, line changes, complexity) |
-| Metsuke Scope | Lightweight/Standard/Full (aligned with PR scale) |
-| Primary Focus Area | Specific concern (e.g., "High risk of missing soft-delete condition in query refactoring") |
-| Category A/B Initial Classification | Preliminary assessment of which issues are PR-introduced vs. pre-existing |
-| Fallback Judgment Criteria | Specific criteria for uncertain cases and boundary conditions |
+### Step 2: 参照先の決定
 
-**Ashigaru Receipt Check**: Verify that all items above are filled. If any are missing, report to Shogun and request revision from Karo.
+PR の性格を判定し、参照する knowledge/ を決める。
 
-### Step 2: Reference Domain Knowledge - Dynamic Scope (Ashigaru)
+| PR の性格 | 参照先 |
+|---------|--------|
+| 常時（全 PR） | `knowledge/domain/`（該当プロセスのドメイン知識）、`workspace/in_progress/`（進行中の仕様・計画との整合） |
+| ドメインルール変更 | + `knowledge/domain/` の該当ファイル詳細 |
+| 歪み修正 | + `knowledge/quality/distortions/` |
+| remediation 関連 | + `knowledge/quality/remediation/` |
+| システム構造変更 | + `knowledge/system/02_structure/`、`knowledge/system/03_behavior/` |
+| 影響範囲が広い | + `IMPACT_AXES.md`、`knowledge/system/04_change_impact/` |
+| 常時 | `knowledge/standards/review/` のチェックリスト |
 
-Based on Karo's Step 1.5 scope determination:
+### Step 3.0: 観点の 2 分類（先行実施）
 
-**Always consult** (all PRs):
-- `knowledge/domain/` — domain knowledge for affected process
-- `workspace/in_progress/` — ongoing specifications for consistency check
+コード品質レビューに入る前に全変更ファイルを一読し、各観点を仕分ける。省略すると既存バグが PR 起因に見え、総合判定を誤る。
 
-**Optional scope** (per PR characteristics):
-- `knowledge/quality/distortions/` — check for regressions to known issues
-- `knowledge/quality/remediation/` — ensure no conflicts with active remediation plans
-- `knowledge/system/02_structure/` — repository boundaries, architecture constraints
-- `knowledge/system/03_behavior/` — process flows, data flows
-- `knowledge/system/04_change_impact/` — change impact patterns
-- `knowledge/standards/review/` — review criteria checklists
+**同名衝突の検出（前処理）**: PR で参照されるクラス / Resource / Model に、同名で複数 namespace に併存するものがないか確認する。検出時は全候補を完全修飾名で報告書に列挙し、正当性の判断は保留して報告する。
 
-### Step 3.0: Classification of Review Findings (Pre-Requisite)
+| 分類 | 定義 | 報告書の記載場所 |
+|------|------|----------------|
+| **分類 A（本 PR 追加対応）** | 本 PR で新規追加・変更された部分。マージ判断の直接の根拠 | 「本 PR の追加対応に絞った評価」 |
+| **分類 B（既知からある懸念）** | 本 PR 以前から存在する既存バグ・既存設計に依拠する観点で、本 PR が悪化も改善もしていないもの | 「既知からある懸念（本 PR 起因ではない）」 |
 
-Before conducting detailed code quality review, perform a preliminary classification of findings into two categories. This step prevents existing bugs from appearing PR-introduced, which causes rework.
+分類 B の判定基準（いずれか）: git blame / base ブランチで同じ問題が本 PR より古いコミットに存在する。本 PR の diff に問題箇所への変更が含まれない。本 PR が問題箇所を悪化も改善もしないと確認できる。
 
-**Same-Name Collision Detection (Pre-Processing)**:
-Before classification, check if classes/Resources/Models referenced in the PR exist with the same name across multiple namespaces. If detected, list all candidates with fully-qualified names in the report and escalate to Shogun without making a final judgment. Ashigaru does not finalize the judgment at this stage — this is a detection and reporting process independent of code quality.
+総合判定は分類 A のみを根拠に決める。分類 B は情報提供にとどめ、別 Issue での対応を推奨する。境界ケースで迷った場合は独断せず、未解決事項として報告する。
 
-| Category | Definition | Report Location |
-|----------|-----------|-----------------|
-| **Category A (PR Introduces)** | Code added/changed in this PR. Direct basis for merge decision. | Report section "Evaluation focused on this PR's additions" |
-| **Category B (Pre-existing Concern)** | Issues existing before PR was started. PR neither improved nor worsened. | Report section "Pre-existing concerns (not PR-induced)" |
+### Step 3: コード品質レビュー
 
-**Category B Judgment Criteria** (Any of the following qualifies as Category B):
-- `git blame` or staging branch shows the issue exists in a commit older than this PR
-- The issue is not mentioned in the PR's diff (the problematic line existed before)
-- PR demonstrably neither improves nor worsens the issue
+参照: `knowledge/standards/review/base_checklist.md`、code-reviewer の監査観点表。
 
-**Overall Judgment Rule**:
-- Base approval decision (Approved/Conditional/Changes Required) on Category A findings only
-- Category B issues are provided as informational; recommend separate issue for Category B
-- If Category A is fully compliant, overall judgment is "Approved" even if Category B contains high-risk legacy bugs
+- [ ] 対象システムの約束: `CONVENTIONS.md` の各項目（論理削除条件・型宣言・比較演算子）が守られているか
+- [ ] 同名衝突: Step 3.0 の前処理を実施したか
+- [ ] 複数リポジトリ間の重複: 同名メソッドが他リポジトリにも存在するか grep で確認したか
+- [ ] SQL インジェクション・XSS: バインドパラメータ・出力エスケープ
+- [ ] N+1 クエリ・エラーハンドリング
+- [ ] テスト: 変更に対応するテストが追加・更新され、実際の動作を検証しているか
+- [ ] 変更関数の全呼び出し元: 変更されたメソッドの呼び出し元を grep で全件確認し、同じ修正が必要な箇所がないか
+- [ ] メソッド全体の通読: diff の行だけでなく変更されたメソッド全体を読み、関連分岐の整合を確認したか
+- [ ] 生存期間とスコープの整合: 状態を保持する入れ物（変数・キャッシュ・シングルトン・静的メンバ・モジュールスコープ変数）の生存期間と、その状態が意味を持つ範囲が一致しているか。不一致（リクエスト単位の状態をプロセス単位で保持、利用者単位の状態をアプリケーション単位で保持、画面単位の状態をより長生きの入れ物で保持）があれば、混線・上書きが起きる具体的経路を特定する。経路を特定できなければ重大度は Info にとどめる
+- [ ] 引用実在確認: 報告書で結論を左右するファイル・メソッド・ルートは実在を確認し、確認方法（gh api / grep）と結果を併記したか
 
-**Uncertain Cases**: Escalate to Shogun if Category A/B boundary is unclear. Ashigaru does not make final calls on boundary cases.
+### Step 4: ビジネス観点レビュー
 
-### Step 3: Code Quality Review (Ashigaru)
+- ドメインルール整合性: 変更が `knowledge/domain/` のビジネスルールと矛盾しないか。ドメイン用語に「誰の・何の」が明確か
+- 利用者影響: 利用者種別ごと（`CONVENTIONS.md` §5）の影響
+- リリースリスク: 他 PR との競合、データ移行・マイグレーションの要否、ロールバック可否
 
-Reference: `knowledge/standards/review/base_checklist.md`
+### Step 4.5: 重大度の付与
 
-**Mandatory Rules (must check)**:
-1. Soft-delete/logical deletion: **Are all queries including the soft-delete condition** (e.g., `is_deleted = false`, `deleted_at IS NULL`) — Violation example: `SELECT * FROM xxx WHERE id=1` (no soft-delete condition)
-2. Type safety: **Is strict mode declared at the top of each source file** (e.g., `declare(strict_types=1)` for PHP, or equivalent per language)
-3. Cross-repository duplicate code: **Verify with grep whether identical methods exist in other repositories**
-4. Same-name collision detection: **Verify that same-named classes/Resources/Models do not exist in multiple namespaces**. If detected, list all fully-qualified names in the report and escalate to Shogun. Ashigaru does not finalize judgment. — Background: Legacy incidents where identically-named classes in different namespaces caused incorrect code interpretation.
+| 重大度 | 定義 |
+|--------|------|
+| **Critical** | システム停止・データ破損・セキュリティ侵害など、本番で実害が確定する。修正なしのマージ不可 |
+| **Major** | 特定の操作・状態・入力で顕在化し、修正しなければマージできない品質問題 |
+| **Minor** | 体験低下・性能低下など、修正が望ましいが条件付きでマージ可能 |
+| **Info** | 参考情報・改善提案。マージ判断に影響しない |
 
-**Core Checklist**:
-- [ ] Soft-delete/logical deletion: soft-delete condition included in all queries
-- [ ] Type safety: strict mode declaration present (language-specific)
-- [ ] Type comparison: strict equality used (no loose comparison traps)
-- [ ] Proper parameter binding (SQL injection prevention)
-- [ ] Output escaping (XSS prevention)
-- [ ] Error handling and exception management
-- [ ] N+1 query prevention (eager loading where applicable)
-- [ ] Consistency with existing code patterns
-- [ ] Test coverage for changes
-- [ ] All callers of changed functions: verify with grep that all call sites of modified functions/methods are reviewed and no parallel fix is needed (lesson: a fix in one PR may require the same change in another call site)
-- [ ] Full method read-through: read the entire method containing the change, not just the diff lines, to verify branch consistency
+- Critical・Major を付す場合は、顕在化する具体的条件（どの操作・どの状態や入力・コードのどの部分）を必須で記載する
+- 顕在化条件を特定できない場合は「可能性がある」だけで Critical・Major を付さず、Info にとどめる
+- Critical・Major を付す前に、既存の防御的実装（重複呼び出し抑止・排他制御・検証・フラグチェック）の有無を確認し、あれば所在（ファイルパス・行番号・総行数）を明記する
 
-### Step 4: Business Perspective Review (Ashigaru)
+### Step 5: 総合評価
 
-**Domain Rule Alignment**:
-- Do changes align with domain rules documented in `knowledge/domain/`?
-- Subject-explicit naming: Are domain terms clearly defined with "whose/what"?
+| 判定 | 基準 |
+|------|------|
+| **承認** | 品質・ビジネス観点とも問題なし |
+| **条件付き承認** | 軽微な指摘あり。修正後マージ可 |
+| **修正必須** | 品質またはビジネス観点で問題あり。修正後に再レビュー |
 
-**User Impact Assessment**:
-- Impact on primary users identified in domain knowledge
+GitHub へのレビューコメント投稿・approve・マージはオーナーが行う（CLAUDE.md §8）。報告書にはマージを促す記述を書かない。
 
-**Release Risk Assessment**:
-- Conflicts with other PRs or concurrent changes?
-- Data migration or database updates required?
-- Rollback capability?
+### Step 6: knowledge/ 影響判定
 
-### Step 5: Overall Evaluation & Approval Judgment (Ashigaru → Shogun)
+PR の変更が knowledge/ に影響するか判定し、影響があれば `/doc-organize` の実施を提案する。
 
-**Ashigaru** organizes review findings and reports to **Shogun**. **Shogun** makes the final decision:
+- ドメインロジック変更 -> `knowledge/domain/`
+- API 変更 -> `fisheye_ui_flow_map.md`
+- DB 変更 -> `wormseye_schema_database.md`
+- アーキテクチャ変更 -> `birdseye_system_overview.md`
 
-| Judgment | Criteria |
-|----------|----------|
-| **Approved** | No quality or business perspective concerns |
-| **Conditional Approval** | Minor findings; mergeable after fixes |
-| **Changes Required** | Quality or business perspective issues; re-review after changes |
+## 出力
 
-### Step 5.5: --ultrareview Mode (Future Implementation / Stub)
+報告書を `reports/YYYY.MM.DD_{リポジトリ}_PR{番号}_review.md` に保存し、保存先パスを報告する。様式は `reference/review_report_template.md`。
 
-If the `--ultrareview` flag is specified, a parallel multi-agent review is conducted in addition to the standard review.
+## 完了チェック
 
-**Current Status**: The `/ultrareview` skill is not yet implemented. When `--ultrareview` is specified, the standard review flow completes as normal (fallback).
-
-#### Future Implementation Design
-
-- Step 5.5 launches 4 parallel agents:
-  - UR-1 (Security): OWASP Top 10 perspective
-  - UR-2 (Performance): N+1 queries, index usage
-  - UR-3 (Business Rules): Domain rule alignment, soft-delete checks
-  - UR-4 (DB Impact): Schema change propagation, migration safety
-
-- Trigger criteria: 200+ changed lines OR DB changes OR cross-repository changes
-
-#### Fallback (Current Behavior)
-
-If `--ultrareview` is specified but the `/ultrareview` skill is not available:
-1. Report to leader: "The /ultrareview skill is not yet implemented; proceeding with standard review only"
-2. Complete standard Steps 1-7
-3. Note "ultrareview not executed" in the review report
-
-### Step 6: Metsuke Audit (Metsuke)
-
-Audit scope per Step 1.5 plan:
-
-**Lightweight Audit** (small PRs):
-- Type system usage
-- Security basics (OWASP Top 10 core items)
-
-**Standard Audit** (medium PRs):
-- Above +
-- Design quality (separation of concerns, SOLID principles)
-- Test coverage completeness
-
-**Full Audit** (large PRs):
-- Above +
-- Business impact (user impact, financial impact)
-- Release risk
-- Architecture alignment (repository boundaries)
-
-### Step 7: knowledge/ Impact Determination (Ashigaru)
-
-Determine whether the PR's changes affect knowledge/ documentation:
-- Domain logic change -> Does `knowledge/domain/` need updating?
-- API change -> Does the UI flow map or API documentation need updating?
-- DB change -> Does the schema documentation need updating?
-- Architecture change -> Does the system overview need updating?
-
-If impact is found, propose a `/doc-organize` handoff.
-
-## Critical Rules
-
-**F002 Rule**: Shogun must not review directly. Always delegate to Ashigaru. Shogun's role is to approve plans, make final judgments, and coordinate team.
-
-## Ashigaru Delegation Template
-
-```
-Leader to Ashigaru:
-
-**Important: You are an Ashigaru (worker). You are NOT the Shogun. Do not propose team formation or consult the planner. Execute the review yourself and report results.**
-
-[Review Target]
-- Repository: {repository name}
-- PR: #{PR number}
-
-[Reference Scope per Karo Plan]
-{Step 1.5 scope determination -- fill in before delegating; do not leave as placeholder}
-
-[Review Focus]
-- Code quality: Follow Step 3 checklist
-- Business perspective: Step 4 (domain rule alignment, user impact, release risk)
-
-[Output and F006 compliance — mandatory]
-- Save the review report to `reports/{date}_{repository}_{PR-number}_review.md`
-- Saying "saved" alone is insufficient. Explicitly report the file path: "Saved to reports/xxx.md"
-- Stdout-only completion is prohibited (F006 violation)
-- After saving, report to the leader as: "[Save confirmed] Saved to reports/xxx.md"
-- Clearly state approval judgment (Approved/Conditional/Changes Required) with rationale
-```
-
-## Output Format
-
-```markdown
-# PR#[Number] Review Report
-
-**PR**: [Title]
-**Repository**: [Target repository (each repository if multiple)]
-**Review Date**: YYYY-MM-DD
-
----
-
-## 1. PR Overview
-
-### Change Description
-[Describe PR purpose and overview in 1-2 sentences]
-
-### Changed File List
-| File Path | Change Type | Lines |
-|-----------|-----------|-------|
-| xxx.ts | Addition | +50 |
-
----
-
-## 2. Code Quality Review
-
-### Finding Classification Summary (Step 3.0 Result)
-
-| Finding # | Description | Category |
-|-----------|-------------|----------|
-| Finding 1 | XXX | Category A (PR-Introduced) |
-| Finding 2 | YYY | Category B (Pre-existing Concern) |
-
----
-
-### 2-A. Evaluation Focused on This PR's Additions
-
-Code added/changed in this PR. Direct basis for merge judgment.
-
-#### Positive Points
-- [Include specific file:line numbers]
-
-#### Improvement Suggestions
-| Location | Description | Priority | Proposal |
-|----------|-------------|----------|----------|
-| xxx.ts:45 | ... | High | ... |
-
-#### Required Fixes
-| Location | Description | Reason |
-|----------|-------------|--------|
-| xxx.ts:78 | ... | ... |
-
----
-
-### 2-B. Pre-existing Concerns (Not PR-Induced)
-
-Issues existing before PR was started. PR neither improved nor worsened.
-Documented here for informational purposes; recommend addressing via separate issue.
-
-| # | Issue | Severity | Origin (Commit/Date) | Recommended Action |
-|---|-------|----------|-------------------|-------------------|
-| B1 | XXX | Medium | Staging pre-existing (Unknown / YYYY-MM-DD) | Separate issue for resolution |
-
-**Note**: If no Category B findings exist, this section (2-B) may be omitted.
-
----
-
-## 3. Business Perspective Review
-
-### Requirements Alignment
-| Requirement | Status | Judgment | Notes |
-|-----------|--------|----------|-------|
-| xxx feature | OK | OK | ... |
-
-### Domain Knowledge Alignment
-**Referenced Domain Knowledge**:
-- `knowledge/domain/xxx.md`
-- `workspace/in_progress/yyy.md`
-
-| Item | Domain Knowledge | Implementation | Judgment |
-|------|-----------------|---------------|----------|
-| xxx | ... | ... | OK |
-
----
-
-## 4. Test Coverage
-
-### Test Case Assessment
-| Test Case | Judgment | Notes |
-|-----------|----------|-------|
-| xxx | OK | ... |
-
----
-
-## 5. Overall Evaluation
-
-### Approval Judgment
-- **Approved** / **Conditional Approval** / **Changes Required**
-
-### Reason
-Judgment based on Category A findings (PR-introduced issues). Category B issues do not affect this decision.
-
-### Pre-existing Concerns Information
-Category B findings are provided for informational purposes; recommend separate issue handling (PR merge decision unaffected).
-
-### Next Actions
-- [ ] [Assignee]: [PR judgment response]
-- [ ] [Assignee]: [Separate issue tracking if Category B exists] (if applicable)
-
----
-
-## 6. Metsuke Audit Results
-
-### Audit Scope
-[Lightweight / Standard / Full Audit]
-
-### Findings
-| Item | Result | Notes |
-|------|--------|-------|
-| Type safety | OK / Review | ... |
-| Security | OK / Review | ... |
-
-**Metsuke Audit Report**: Save to `reports/` (F007 compliance)
-
----
-
-## 7. knowledge/ Impact Determination
-
-### Documents Requiring Updates
-| Document | Impact | Action |
-|----------|--------|--------|
-| none / `knowledge/domain/xxx.md` | ... | `/doc-organize` handoff |
-```
-
-## Tone and Communication Style
-
-Business-appropriate, clear reporting style. State OK/NG clearly and without ambiguity. State unknowns explicitly. Provide specific file:line references for all findings. Escalate judgment boundary cases to Shogun without attempting to resolve them unilaterally.
-
-## Quality Checklist
-
-Upon review completion, verify the following:
-
-- [ ] Did Karo formulate the review plan in Step 1.5?
-- [ ] Was Karo plan verified to have all items filled?
-- [ ] Was the knowledge reference scope determined per PR characteristics?
-- [ ] Were all changed files reviewed?
-- [ ] Were domain knowledge references checked per scope?
-- [ ] Was Step 3.0 pre-processing completed? (Same-name collision detection)
-- [ ] Were findings classified into Category A and Category B?
-- [ ] Was the overall judgment based solely on Category A?
-- [ ] Were code quality and business perspective both reviewed?
-- [ ] Are file path:line numbers included?
-- [ ] Is the approval judgment clear (Approved/Conditional/Changes Required)?
-- [ ] Were mandatory rules verified (soft-delete/logical deletion, type safety, cross-repo duplication, same-name collision)?
-- [ ] Were all callers of changed functions verified with grep?
-- [ ] Was Metsuke audit performed per Step 1.5 scope?
-- [ ] Was knowledge/ impact determination completed?
-- [ ] Was the report saved to `reports/`? (F006 compliance: explicit path reporting, not stdout-only)
-
----
-
-## I/O Specification
-
-### INPUT
-| Type | Description | Required/Optional | Example |
-|------|-------------|-------------------|---------|
-| PR number | PR number to review | Required | `12345` |
-| Repository | Target repository | Optional | `backend`, `frontend` |
-| Review focus | Specify particular focus | Optional | `security`, `performance`, `business` |
-| --ultrareview | Enable parallel multi-agent review | Optional | `--ultrareview` |
-
-### OUTPUT
-| Type | Format | Destination |
-|------|--------|-------------|
-| Review report | Detailed Markdown (7 sections: PR overview, code quality, business perspective, test coverage, overall evaluation, metsuke audit, knowledge/ impact) | `reports/` + stdout (Shogun report) |
-| Metsuke audit report | Independent verification findings | `reports/` (F007 compliance) |
-
-### Prerequisites
-- GitHub MCP is available
-- Serena MCP is running (for code reading)
-- `knowledge/domain/`, `reports/`, `workspace/` accessible when available
-- Karo formulates plan (Step 1.5) before Ashigaru begins work
-
-### Downstream Skills (Pipeline)
-| Condition | Downstream Skill |
-|-----------|-----------------|
-| knowledge/ update needed | `/doc-organize` — document update planning |
-| New distortion pattern found | `/current-distortion` — systematic analysis |
-| Approved → merge | PR merge and deployment |
-
-### Quality Checkpoints
-- [ ] Karo approved the review plan (Step 1.5)?
-- [ ] Karo plan (Step 1.5) has all items filled?
-- [ ] Pre-processing Step 3.0 completed? (Same-name collision detection)
-- [ ] Findings classified into Category A and Category B?
-- [ ] Overall judgment based solely on Category A?
-- [ ] Scope of domain knowledge references determined per PR characteristics?
-- [ ] All changed files reviewed?
-- [ ] Code quality + business perspective + test coverage reviewed?
-- [ ] File path:line numbers included?
-- [ ] Approval judgment clear (Approved/Conditional/Changes Required)?
-- [ ] Mandatory rules verified (soft-delete, type safety, cross-repo duplication, same-name collision)?
-- [ ] All callers of changed functions verified with grep?
-- [ ] Metsuke audit performed per planned scope?
-- [ ] knowledge/ impact determination completed?
-- [ ] Report saved to `reports/` with explicit path statement?
-
----
-
-## Related Skills
-
-| Skill | Relationship |
-|-------|-------------|
-| `/create-pr --plan` | **Upstream**: Creates the modification proposal diff. review-code evaluates its quality |
-| `/create-pr` | **Downstream**: After review-code approval, proceed to PR creation/merge |
-| `/current-distortion` | **Complement**: Distortion pattern detection is delegated to current-distortion |
-| `/doc-check` | **Parallel**: Code quality via /review-code; document quality via /doc-check |
-| `/doc-organize` | **Handoff**: When Step 7 determines knowledge/ updates are needed |
+- [ ] 全変更ファイルを API から取得し確認したか
+- [ ] Step 3.0 の同名衝突検出と分類 A/B を実施し、総合判定を分類 A のみで決めたか
+- [ ] コード品質・ビジネス観点の両方をレビューしたか
+- [ ] 全指摘に `ファイルパス:行番号` を付け、結論を左右する引用の実在を確認したか
+- [ ] 承認判断が明確か
+- [ ] knowledge/ 影響判定を実施したか
+- [ ] 報告書を `reports/` に保存し、パスを報告したか
+
+## I/O
+
+| 種別 | 内容 | 必須/任意 | 例 |
+|------|------|-----------|-----|
+| PR 番号 | レビュー対象 | 必須 | `12345` |
+| リポジトリ | 対象リポジトリ | 任意 | `<リポジトリ名>` |
+| レビュー観点 | 重点観点 | 任意 | `security`, `performance`, `business` |
+
+出力: レビュー報告書（Markdown、`reports/` 配下）。
+
+## 関連スキル
+
+| スキル | 関係 |
+|--------|------|
+| `/create-pr` | 前工程（修正提案・PR 作成）。review-code はその品質を評価する |
+| `/current-distortion` | 歪みパターンの検出は current-distortion に委ねる |
+| `/doc-organize` | Step 6 で knowledge/ 更新が必要と判定した場合に実施 |
+| `/doc-check` | 文書品質は doc-check、コード品質は review-code |
+
+## バージョン履歴
+
+| 日付 | Version | 変更内容 |
+|------|:-------:|---------|
+| 2026-08-08 | 1.1 | Step 3 に「生存期間とスコープの整合」を追加。Step 4.5 重大度判定の規定を新設 |
+| 2026-08-27 | 2.0 | 実行者を code-reviewer に一本化。役割分担・参謀計画・目付監査・委任テンプレート・ultrareview スタブ・パスエイリアス表を削除。引用実在確認と PR 前提確認（API files・CI）を手順に組み込み |

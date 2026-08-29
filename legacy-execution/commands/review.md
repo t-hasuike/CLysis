@@ -1,5 +1,5 @@
 ---
-description: Review Pull Request code quality and business logic alignment. Execute the project-guide -> review-code skill chain.
+description: Review Pull Request code quality and business logic alignment. Execute the context-inject -> review-code skill chain.
 argument-hint: "<PR number> <repository name>"
 ---
 
@@ -13,7 +13,7 @@ A workflow for reviewing PR code quality and business logic alignment.
 
 ### Step 1: Prepare Context
 
-Apply **project-guide** skill:
+Apply **context-inject** skill:
 
 - Identify domain knowledge and project information needed for PR review
 - Pre-read related domain knowledge from knowledge/domain/

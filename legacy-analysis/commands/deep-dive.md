@@ -8,13 +8,13 @@ argument-hint: "<target system or subsystem name>"
 ## Overview
 
 A workflow for gaining a bird's-eye view of a legacy system.
-Sequentially execute current-legacy skill Phases 0-3 to create system correlation diagrams, DFD, and I/O interface diagrams.
+Sequentially execute legacy-decode skill Phases 0-3 to create system correlation diagrams, DFD, and I/O interface diagrams.
 
 ## Workflow
 
 ### Step 1: Phase 0 -- Foundation Building
 
-Apply **current-legacy** skill (Phase 0):
+Apply **legacy-decode** skill (Phase 0):
 
 - Auto-collect from README, docker-compose.yml, dependency management files (.env.example)
 - Extract repository roles, technology stack, and dependencies
@@ -27,7 +27,7 @@ $ARGUMENTS
 
 ### Step 2: Phase 1 -- Dig from the Concrete
 
-Apply **current-legacy** skill (Phase 1 [change theme]):
+Apply **legacy-decode** skill (Phase 1 [change theme]):
 
 - Select a specific change theme (e.g., "add a new product category")
 - Trace impact across repositories using /change-impact
@@ -39,7 +39,7 @@ Apply **current-legacy** skill (Phase 1 [change theme]):
 
 ### Step 3: Phase 2 -- Audit to Eliminate Falsehoods
 
-Apply **current-legacy** skill (Phase 2):
+Apply **legacy-decode** skill (Phase 2):
 
 - metsuke (Inspector) audits Phase 1 deliverables for accuracy
 - Verify all method names, class names, file paths exist
@@ -51,7 +51,7 @@ Apply **current-legacy** skill (Phase 2):
 
 ### Step 4: Phase 3 -- Return to the Abstract
 
-Apply **current-legacy** skill (Phase 3):
+Apply **legacy-decode** skill (Phase 3):
 
 - Integrate Phase 1-2 fragments into three consolidated maps
 - Update system overview diagram with new connections

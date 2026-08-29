@@ -1,5 +1,5 @@
 ---
-description: Systematically execute impact investigation for legacy systems. Sequentially execute the project-guide -> current-spec -> change-impact skill chain.
+description: Systematically execute impact investigation for legacy systems. Sequentially execute the context-inject -> current-spec -> change-impact skill chain.
 argument-hint: "<description of the change>"
 ---
 
@@ -14,7 +14,7 @@ Sequentially execute 4 skills and output the final ADR-format impact analysis re
 
 ### Step 1: Get Reference Guide
 
-Apply **project-guide** skill:
+Apply **context-inject** skill:
 
 - Analyze the task overview and identify the order of documents to reference
 - Present the optimal reference order from knowledge/system/ and knowledge/domain/

@@ -1,83 +1,83 @@
-# Phase 1 Detailed Procedures -- Digging (Ashigaru Phase)
+# Phase 1 詳細手順 — 掘削
 
-> **Created**: 2026-06-01
-> **Target**: Detailed procedures for Phase 1 (fact extraction performed by Ashigaru investigator)
+> **作成日**: 2026-06-01
+> **対象**: Phase 1（investigator が行う事実抽出）の詳細手順
 
-Ashigaru extracts facts necessary for blackbox decoding according to Karo's plan. Acts fully autonomously. Records as "not obtained" even when unable to determine, without stopping.
+計画書に従って、ブラックボックス解明に必要な事実を抽出する。完全に自律行動。判断不能時も「未取得」として記録し、中断しない。
 
-## 1.1 Fact Extraction (Serena symbol search, grep, call hierarchy)
+## 1.1 事実の抽出（Serena シンボル検索・grep・call hierarchy）
 
-**Recommended execution order**:
+**実行順序（推奨）**:
 
-1. **Identify Entry Point with Serena** (highest priority)
-   - Symbol search for the API endpoint name (e.g., `POST /api/order`) or function name (e.g., `function createOrder`) specified by Karo.
-   - Note the obtained file path and line number. Serena has accurate indexes, making it more reliable than grepping.
+1. **Serena で Entry Point を特定する**（最優先）
+   - 計画書で指定した API エンドポイント名（例: `POST /api/order`）や関数名（例: `function createOrder`）をシンボル検索。
+   - 得られたファイルパス・行番号をメモ。Serena は正確なインデックスを持つため、grepping より確実。
 
-2. **Trace call chain with Call Hierarchy**
-   - Trace all functions called from the Entry Point (maximum depth 3-5).
-   - Record "what this function does" in one line for each call.
+2. **Call Hierarchy で呼び出しチェーンを追跡**
+   - Entry Point から呼ばれている関数群を全て追跡（最大深さ 3-5）。
+   - 各呼び出しで「この関数が何をしているか」を1行コメント付きで記録。
 
-3. **Supplement with Grep for cross-file search**
-   - Search all repositories with `grep -rn` using function names, table names, and class names.
-   - Detect missed calls and hidden references (metaprogramming, reflection, dynamic SQL).
+3. **Grep で横断検索を補完**
+   - 関数名・テーブル名・クラス名を grep -rn で全リポジトリ検索。
+   - 呼び出し漏れ・隠れた参照（メタプログラミング・リフレクション・動的 SQL）を検出。
 
-4. **Check DB schema**
-   - Once the table names operated by the function are identified, read the PostgreSQL (or equivalent) CREATE TABLE definition to confirm constraints, FKs, and indexes.
-   - **Soft-delete check**: Does the table have a soft-delete column? If so, is the appropriate filter always included in queries? (See your project's coding conventions guide.)
+4. **DB スキーマを確認**
+   - 関数が操作するテーブル名（`users`, `orders` 等）を特定したら、PostgreSQL の CREATE TABLE 定義を Read して制約・FK・インデックスを確認。
+   - **論理削除条件の確認**: `CONVENTIONS.md` の論理削除の約束に従い、テーブルに論理削除カラムがあるか、あるならクエリに条件が付いているか。
 
-**Serena search tips**:
-- Search keywords: 4 axes of "function name", "class name", "API endpoint", "table name" - one search each.
-- If too many results (>100), narrow by repository and search again.
-- Grasp the overall picture with `get_symbols_overview` before proceeding to detailed search rather than `find_symbol`.
+**Serena 検索のコツ**:
+- 検索キーワード: 「関数名」「クラス名」「API エンドポイント」「テーブル名」の4軸で各々1回ずつ検索。
+- 結果が多すぎる場合（>100件）は、リポジトリを絞って再検索（例: 中核リポジトリのみ）。
+- 「find_symbol」よりも「get_symbols_overview」で全体像を掴んでから、詳細検索に進む。
 
-## 1.2 Checking Dynamic Dependencies (Direct DB access, raw SQL, batches, external APIs)
+## 1.2 動的依存の確認（DB直参照・生SQL・バッチ・外部API）
 
-Confirm not only static calls in code, but also dependencies that occur dynamically at runtime.
+コード上の静的な呼び出しだけでなく、実行時に動的に発生する依存関係を確認する。
 
-**Finding direct DB access and raw SQL**:
-- Search for patterns like `$pdo->query` / `DB::query` / `SQL(` with grep (varies by language/framework).
-- When SQL is built dynamically (string concatenation, sprintf), confirm "what values may be inserted."
-- Check for SQL injection risks and missing soft-delete filters (potentially fetching deleted records).
+**DB 直参照・生SQL の発見**:
+- grep で `$pdo->query` / `DB::query` / `SQL(` 等のパターンを検索（言語・フレームワーク別に異なる）。
+- 動的に SQL が組み立てられている場合（文字列連結・sprintf）、「どのような値が入る可能性があるか」を確認。
+- SQL インジェクションリスクや、論理削除条件の漏れ（削除されたレコードまで取得される）がないか。
 
-**Batch execution dependencies**:
-- After reading the endpoint implementation, confirm "is this table also updated by any batch?"
-- Find batch files (e.g., `app/Console/Commands/*.php`) with grep and list all batches operating the same table.
-- Also confirm the batch execution schedule (cron configuration).
+**バッチ実行の依存**:
+- エンドポイントの実装を読んだ後、「このテーブルを更新するのは、どのバッチからも行われるか？」を確認。
+- バッチファイル（`app/Console/Commands/*.php` など）を grep で探し、同じテーブルを操作しているバッチを全て列挙。
+- バッチの実行スケジュール（cron 設定）も確認。
 
-**External API calls**:
-- Search for Curl / GuzzleHttp / other client names in functions with grep.
-- Record the API destination URL, authentication method, and behavior on failure.
+**外部 API 呼び出し**:
+- 関数内で Curl / GuzzleHttp / 他クライアント名を grep 検索。
+- API 先の URL・認証方式・失敗時の動作を記録。
 
-**Asynchronous queues and messaging**:
-- If SQS / Kinesis / Redis queues are used, trace "at what point messages enter the queue and which consumer processes them."
+**非同期キュー・メッセージング**:
+- SQS / Kinesis / Redis キューなどが使われている場合、「どのような時点でメッセージがキューに入り、どのコンシューマが処理するか」を追跡。
 
-## 1.3 Discovering Hidden Outputs (SFTP, S3, email, PDF, etc. side effects)
+## 1.3 隠れた出力の発見（SFTP・S3・メール・PDF等の副作用）
 
-List side effects such as file generation, external service calls, and notification sending, separate from DB updates.
+DB 更新とは別に、ファイル生成・外部サービス呼び出し・通知送信など、目に見えない副作用を列挙する。
 
-**Discovering S3 operations**:
-- Search for AWS SDK calls like `putObject` / `getObject` / `deleteObject` with grep.
-- What is written to which bucket / prefix. Is it a timestamped path or a fixed path?
-- Also confirm conditions for file deletion (when it disappears).
+**S3 操作の発見**:
+- `putObject` / `getObject` / `deleteObject` 等の AWS SDK 呼び出しを grep 検索。
+- どのバケット / どのプレフィックスに何が書き込まれるか。タイムスタンプ付きパスか、固定パスか。
+- ファイル削除の条件（いつ消えるか）も確認。
 
-**Email and notification sending**:
-- Search for `Mail::send` / `Queue::push('SendEmailJob')` / Firebase / LINE API, etc. with grep.
-- Also confirm template file location, subject, and information included in the body.
-- Record behavior on send failure (retry / log only).
+**メール・通知送信**:
+- `Mail::send` / `Queue::push('SendEmailJob')` / Firebase / LINE API 等を grep 検索。
+- テンプレートファイルの場所・件名・本文に含まれる情報も確認。
+- 送信失敗時の動作（リトライ / ログのみ）も記録。
 
-**PDF and form generation**:
-- Search for library usage like `TCPDF` / `wkhtmltopdf` / `Puppeteer` with grep.
-- Whether the generated file is saved to S3 or returned directly in the response.
-- Also record template (HTML / Blade) location.
+**PDF・帳票生成**:
+- `TCPDF` / `wkhtmltopdf` / `Puppeteer` 等のライブラリ使用を grep 検索。
+- 生成されたファイルが S3 に保存されるのか、レスポンスで直接返すのか。
+- テンプレート（HTML / Blade）の場所も記録。
 
-**File FTP / SFTP sending**:
-- Search for SFTP sends to external systems with grep.
-- File format (e.g., CSV / XML / PDF), send timing, and resend logic on failure.
+**ファイル FTP / SFTP 送信**:
+- 外部委託先への SFTP 送信を grep で検索。
+- ファイル形式（SPOF / CSV / XML）・送信タイミング・送信失敗時の再送ロジック。
 
 ---
 
-## Version History
+## バージョン履歴
 
-| Date | Version | Changes |
+| 日付 | Version | 変更内容 |
 |------|:-------:|---------|
-| 2026-06-01 | 1.0 | Initial creation. Separated Phase 1 details from SKILL.md. §1.4 fact recording retained in main body |
+| 2026-06-01 | 1.0 | 初版作成。SKILL.md から Phase 1 詳細を分離。§1.4 事実記録は本体に保持 |

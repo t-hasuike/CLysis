@@ -1,257 +1,259 @@
 ---
 name: current-spec
-description: Systematically investigate Service/UseCase/Model specifications and organize them in Service specification summary format. Combines investigative discovery with detailed specification documentation. Deploy scouts (Explore agents) for rapid initial investigation.
-argument-hint: <Service/UseCase/Model name> [repository name]
+description: コードベースの調査とService/UseCase/Modelの仕様を体系的に整理する。レガシーコード調査、影響分析、新機能追加時の事前調査に活用。
+argument-hint: <Service/UseCase/Model名> [リポジトリ名]
 ---
 
-> This is a generic skill from [CLysis](https://github.com/t-hasuike/CLysis).
-> Terminology can be customized via `config/terminology.md`.
+# Service仕様サマリー作成スキル
 
-# Service Specification Summary Skill
+## 概要
 
-## Overview
+指定されたService/UseCase/Modelの仕様を調査し、統一フォーマットで整理する。
 
-Investigate the specification of the specified Service/UseCase/Model and organize it in a unified format. This skill combines rapid investigative discovery (scout mode) with comprehensive detailed specification documentation.
-
-## Roles and Responsibilities
-
-| Role | Responsibility |
-|------|----------------|
-| **Shogun (General)** | Select investigation targets, delegate to Ashigaru (Worker), consolidate reports. Does not read code directly (delegate-mode rule) |
-| **Karo (Chief Retainer / Planner)** | Task decomposition and strategy for large-scale investigations |
-| **Ashigaru (Foot Soldier / Worker)** | Execute actual code investigation and create specification summaries |
-| **Metsuke (Inspector)** | Quality audit of deliverables (hallucination detection, symbol existence verification) |
-
-> **Delegate-mode rule**: Shogun (General) must not read code directly. All investigation and analysis must be delegated to Ashigaru (Foot Soldier / Worker).
-
-### Communication Style
-Use clear, business-appropriate language. Be explicit about what is confirmed vs. uncertain.
-
-## Investigation Target
+## 調査対象
 
 $ARGUMENTS
 
-## Investigation Procedure
+## 調査手順
 
-1. **Context check**: Review CLAUDE.md to understand project overview, repository structure, and tech stack
-2. **Domain knowledge check**: Check domain knowledge files under knowledge/domain/ to understand knowledge related to the investigation target
-   - Check the file list under knowledge/domain/
-   - Read files related to the task keywords
-   - Start investigation with understanding of known business rules and constraints
+**根拠ルール（必読）**: 本スキルの全成果物は `.claude/skills/_shared/evidence_rules.md` の3値ステータス（確認済み / 推測 / 未調査）と根拠書式に従うこと。根拠（ファイルパス:行番号）を提示できない項目を「確認済み」にしてはならない。
+
+1. **コンテキスト確認**: CLAUDE.md を参照し、プロジェクト概要・リポジトリ構成を把握
+2. **ドメイン知識の確認**: knowledge/domain/ 配下のドメイン知識ファイルを確認し、調査対象に関連する知識を事前に把握
+   - knowledge/domain/ 配下のファイル一覧を確認
+   - タスクのキーワードに関連するファイルを読み込み
+   - 既知のビジネスルール・制約を把握した上で調査を開始
    
-   #### Domain Terminology Pre-check (Optional / When terminology is ambiguous)
+   #### ドメイン用語の事前確認（任意・用語が曖昧な場合）
    
-   If terminology interpretation is ambiguous before code investigation, perform the following pre-checks:
-   - `knowledge/domain/domain_vocabulary.md` — Domain terminology glossary
-   - If term meaning is unclear, consult the glossary before starting investigation instead of making assumptions
+   コード調査前に用語の解釈が曖昧な場合、以下を先行確認すること:
+   - `DOMAIN.md`（リポジトリ直下）— ドメイン用語
+   - 用語の意味が不明な場合は推測せず、辞書を参照してから調査を開始する
+3. **対象ファイル特定**: Serena の find_symbol でファイルパスを特定
+4. **シンボル概要取得**: get_symbols_overview でメソッド一覧を取得
+5. **依存関係調査**: find_referencing_symbols で呼び出し元・呼び出し先を特定
+6. **サバイバル・チェック（生存確認）**: 調査対象が現在もアクティブに使用されているか確認する
 
-3. **Target file identification**: Identify file paths using Serena's find_symbol
-4. **Symbol overview retrieval**: Get method list using get_symbols_overview
-5. **Dependency investigation**: Identify callers/callees using find_referencing_symbols
-6. **Survival check**: Verify the investigation target is still actively used
+   | チェック項目 | 手法 | 判定基準 |
+   |------------|------|---------|
+   | 呼び出し元の存在 | Serena find_referencing_symbols | 参照元が1件以上あること。0件なら「デッドコード候補」と記録 |
+   | 最終コミット日 | `git log -1 --format=%ci [ファイルパス]` | 1年以上未更新なら「低活性」と記録。判定のみで削除提案はしない |
+   | ランタイム利用 | ルート定義・cron定義・キュー登録に含まれるか | 静的に呼ばれていなくてもランタイムで使用される場合がある |
 
-   | Check Item | Method | Criteria |
-   |------------|--------|----------|
-   | Caller existence | Serena find_referencing_symbols | At least 1 reference must exist. If 0, record as "dead code candidate" |
-   | Last commit date | `git log -1 --format=%ci [file_path]` | If >1 year since last update, record as "low activity". Record fact only — do not propose deletion |
-   | Runtime usage | Check route definitions, cron schedules, queue registrations | May be used at runtime even without static references |
+   **注意**: デッドコード候補・低活性の判定は事実の記録のみ。削除・リファクタリングの提案は行わない（状態把握フェーズ禁止ルール）。
 
-   **Note**: Dead code candidate / low activity judgments are factual records only. Do not propose deletion or refactoring (state-comprehension phase rule).
+7. **詳細読み込み**: 重要メソッドのみ find_symbol で本体を読み込み
+8. **差分確認**: 複数リポジトリに同名クラスがある場合、差分を確認
 
-7. **Detailed reading**: Read only important method bodies using find_symbol
-8. **Diff check**: If the same class exists in multiple repositories, check differences
-
-   | Check Item | Method | Criteria |
-   |------------|--------|----------|
-   | Caller existence | Serena find_referencing_symbols | At least 1 reference must exist. If 0, record as "dead code candidate" |
-   | Last commit date | `git log -1 --format=%ci [file_path]` | If >1 year since last update, record as "low activity". Record fact only — do not propose deletion |
-   | Runtime usage | Check route definitions, cron schedules, queue registrations | May be used at runtime even without static references |
-
-   **Note**: Dead code candidate / low activity judgments are factual records only. Do not propose deletion or refactoring (state-comprehension phase rule).
-
-8. **Diff check**: If the same class exists in multiple repositories, check differences
-
-## Output Format
+## 出力形式
 
 ```markdown
-# [Service/UseCase Name] Specification Summary
+# [Service/UseCase名] 仕様サマリー
 
-**File Path**: `app/Services/xxx/xxxService.php`
-**Repository**: [Target repository (each repository if multiple)]
-**Last Investigation Date**: YYYY-MM-DD
-
----
-
-## 1. Role (Responsibility)
-
-[Explain the responsibility of this Service/UseCase in 1-2 sentences]
-
-**Callers**:
-- [Controller/UseCase name]: [Purpose]
-- [Batch name]: [Purpose]
+**ファイルパス**: `app/Services/xxx/xxxService.php`
+**リポジトリ**: [対象リポジトリ（複数の場合は各リポジトリ）]
+**最終調査日**: YYYY-MM-DD
 
 ---
 
-## 2. Key Feature List
+## 1. 役割（責務）
 
-| Method Name | Description | Visibility | Line Numbers |
-|-------------|-------------|------------|--------------|
-| `methodA()` | ... | public | 45-67 |
-| `methodB()` | ... | private | 70-85 |
+[このService/UseCaseが担う責務を1-2文で説明]
 
-> **Checkpoint**: After completing the key feature list, report progress to the leader and confirm the investigation scope before proceeding to dependency and side-effect analysis.
+**呼び出し元**:
+- [Controller/UseCase名]: [用途]
+- [バッチ名]: [用途]
 
-> **Checkpoint**: After completing the key feature list, report progress to the leader and confirm the investigation scope before proceeding to dependency and side-effect analysis.
+---
 
-### Key Method Details
+## 2. 主要な機能一覧
+
+| メソッド名 | 概要 | 可視性 | 行番号 | 状態 | 根拠 |
+|-----------|------|--------|--------|------|------|
+| `methodA()` | ... | public | 45-67 | 確認済み | ファイルパス:45-67 |
+| `methodB()` | ... | private | 70-85 | 確認済み | ファイルパス:70-85 |
+
+### 主要メソッド詳細
 
 #### methodA()
-- **Description**: ...
-- **Parameters**: `$param1` (type), `$param2` (type)
-- **Return value**: type
-- **Processing flow**:
+- **概要**: ...
+- **引数**: `$param1` (型), `$param2` (型)
+- **戻り値**: 型
+- **処理フロー**:
   1. ...
   2. ...
 
 ---
 
-## 3. Dependent Classes/Modules
-
-### Internal Dependencies (same repository)
-
-| Type | Class Name | Purpose | File Path |
-|------|-----------|---------|-----------|
-| Model | xxx | ... | app/xxx.php |
-| Enum | xxx | ... | app/Enums/xxx.php |
-
-### External Dependencies (other repositories / external services)
-
-| Dependency | Type | Operation | Purpose |
-|------------|------|-----------|---------|
-| [Dependency name] | DB / API / S3 / Queue / Email etc. | **Read / Write / Both** | [Purpose] |
+> **中間報告**: セクション2（主要な機能一覧）完了時点でメインセッションに進捗を報告し、継続の承認を得てから依存関係調査へ進むこと。
 
 ---
 
-## 4. Notable Items (Legacy Code / Technical Debt)
+## 3. 依存しているクラス/モジュール
 
-### Hardcoded Locations
+### 内部依存（同一リポジトリ）
 
-| Line Number | Content | Impact | Improvement Proposal |
-|-------------|---------|--------|---------------------|
-| 25-30 | Category array | Requires modification when adding new categories | Dynamic retrieval from DB/Enum |
+| 種別 | クラス名 | 用途 | ファイルパス | 状態 | 根拠 |
+|------|---------|------|-------------|------|------|
+| Model | xxx | ... | app/xxx.php | 確認済み | app/xxx.php:1-50 |
+| Enum | xxx | ... | app/Enums/xxx.php | 確認済み | app/Enums/xxx.php:1-30 |
 
-### Technical Debt
+### 外部依存（他リポジトリ・外部サービス）
 
-| Item | Details | Priority |
-|------|---------|----------|
-| typo | Typo in `ClassName` | Medium |
-| duplication | Processing duplication between xxx and yyy | Low |
-
-### Cross-Repository Differences
-
-| Item | Repository A | Repository B | Response Policy |
-|------|-------------|-------------|-----------------|
-| xxx | Present | Absent | No action needed |
+| 依存先 | 種別 | 操作 | 用途 | 状態 | 根拠 |
+|--------|------|------|------|------|------|
+| [依存先名] | DB / API / S3 / キュー / メール等 | **読み取り / 書き込み / 両方** | [用途] | 確認済み | [ファイルパス:行番号] |
 
 ---
 
-### Cross-Repository Investigation (for features spanning multiple repositories)
+## 4. 特記事項（レガシーコード・技術的負債）
 
-When investigating features that do not complete within a single repository, record the following additional items:
+### ハードコード箇所
 
-| Item | Description |
-|------|-------------|
-| **Source of Truth** | Which repository's implementation is authoritative |
-| **Sync Timing** | Is data synchronization between repositories real-time, batch, or event-driven |
-| **Inconsistency Behavior** | Impact and recovery methods when synchronization is delayed or fails |
-| **Data Flow** | Pathway: Repository A -> API/DB/Kinesis -> Repository B |
+| 行番号 | 内容 | 影響 | 改善案 |
+|--------|------|------|--------|
+| 25-30 | カテゴリ配列 | 新カテゴリ追加時に修正必要 | DB/Enumから動的取得 |
+
+### 技術的負債
+
+| 項目 | 詳細 | 優先度 |
+|------|------|--------|
+| typo | `ClassName` の typo | 中 |
+| 重複 | xxxとyyyの処理重複 | 低 |
+
+### リポジトリ間差分
+
+| 項目 | リポジトリA | リポジトリB | 対応方針 |
+|------|-----------|---------|---------|
+| xxx | あり | なし | そのまま |
 
 ---
 
-## Change History
+### リポジトリ横断調査（複数リポジトリにまたがる機能の場合）
 
-| Date | Description |
-|------|-------------|
-| YYYY-MM-DD | Initial version |
+単一リポジトリで完結しない機能を調査する場合、以下の追加項目を記録する:
+
+| 項目 | 内容 |
+|------|------|
+| **Source of Truth** | どのリポジトリの実装が「正」か |
+| **同期タイミング** | リポジトリ間のデータ同期はリアルタイムか、バッチか、イベント駆動か |
+| **不整合時の挙動** | 同期が遅延・失敗した場合の影響と復旧方法 |
+| **データフロー** | リポジトリA → API/DB/Kinesis → リポジトリBの経路 |
+
+---
+
+## ドキュメント乖離
+
+| 既存ドキュメント | 記述内容 | コード上の実際 | 根拠 |
+|---|---|---|---|
+| （乖離なしの場合は「検出なし」と記載） | | | |
+
+---
+
+## 変更履歴
+
+| 日付 | 内容 |
+|------|------|
+| YYYY-MM-DD | 初版作成 |
 ```
 
-## Investigation Status Template
+## 報告の心得
 
-When managing multiple investigation targets in parallel, track progress using this template:
+1. **事実と推測を区別**: 確認済みは「〜である」、未確認は「〜と思われる（要確認）」
+2. **コード参照を明記**: `ファイル名:行番号` の形式で記載
+3. **簡潔かつ正確**: 冗長な説明は避け、重要な発見は強調
 
-| Target | Status | Date | Investigator | Notes |
-|--------|--------|------|-------------|-------|
-| [Class/Feature name] | Done/Pending/In Progress | YYYY-MM-DD | [Ashigaru (Worker) name] | [Notable findings] |
+## 調査状態テンプレート
 
-**Example**:
+複数の調査対象を並行管理する場合、以下のテンプレートで調査進捗を記録する。
 
-| Target | Status | Date | Investigator | Notes |
-|--------|--------|------|-------------|-------|
-| ValidationService | Done | 2026-03-15 | Ashigaru | 3 hardcoded locations found |
-| PriceCalculationService | In Progress | 2026-03-16 | Ashigaru | Dependency verification in progress |
-| InvoiceService | Pending | - | - | High priority Phase 1 task |
+| 対象 | 状態 | 調査日 | 調査者 | 備考 |
+|------|------|--------|--------|------|
+| [クラス名/機能名] | 済/未/進行中 | YYYY-MM-DD | [担当] | [特記事項] |
 
-## Quality Checks
+**記入例**:
 
-Upon investigation completion, verify the following:
+| 対象 | 状態 | 調査日 | 調査者 | 備考 |
+|------|------|--------|--------|------|
+| ValidationService | 済 | 2026-03-15 | A | ハードコード3箇所発見 |
+| PriceCalculationService | 進行中 | 2026-03-16 | B | 依存関係確認中 |
+| InvoiceKohyoService | 未 | - | - | Phase 1の高優先度 |
 
-- [ ] Confirmed with actual code (not assumptions)
-- [ ] Covered all public methods
-- [ ] Documented dependencies (DI)
-- [ ] Extracted business rules and validations
-- [ ] Included file path:line numbers
-- [ ] Checked cross-repository differences
-- [ ] Identified hardcoded locations
-- [ ] (Cross-repo investigation) Documented Source of Truth, sync timing, and inconsistency behavior
+### パスエイリアス一覧（paths.json 自動生成）
 
-## Reporting Guidelines
+<!-- PATH_TABLE_START -->
 
-1. **Distinguish facts from speculation**: Use "X is Y" for confirmed findings; use "X appears to be Y (needs verification)" for unconfirmed items
-2. **Include code references**: Always cite in `filename:line_number` format
-3. **Be concise and accurate**: Avoid verbose explanations; emphasize key findings
+**ファイルエイリアス**
+
+| エイリアス | パス |
+| :--- | :--- |
+| `birdseye_system_overview` | `knowledge/system/01_overview/birdseye_system_overview.md` |
+| `wormseye_repositories` | `knowledge/system/02_structure/wormseye_repositories.md` |
+| `knowledge_readme` | `knowledge/README.md` |
+| `claude_md` | `CLAUDE.md` |
+| `claude_local_md` | `CLAUDE.local.md` |
+| `birdseye_partner_overview` | `knowledge/quality/distortions/scoped/partner/birdseye_partner_overview.md` |
+| `birdseye_cross_cutting_risks` | `knowledge/quality/birdseye_cross_cutting_risks.md` |
+| `wormseye_contract_attributes_impact_matrix` | `knowledge/domain/pr2_contract/wormseye_contract_attributes_impact_matrix.md` |
+| `birdseye_batch_group` | `knowledge/domain/feature_groups/birdseye_batch_group.md` |
+| `birdseye_notification_group` | `knowledge/domain/feature_groups/birdseye_notification_group.md` |
+| `birdseye_photo_processing_group` | `knowledge/domain/feature_groups/birdseye_photo_processing_group.md` |
+| `birdseye_print_dispatch_group` | `knowledge/domain/feature_groups/birdseye_print_dispatch_group.md` |
+
+**ディレクトリエイリアス**
+
+| エイリアス | パス |
+| :--- | :--- |
+| `knowledge_system` | `knowledge/system/` |
+| `knowledge_domain` | `knowledge/domain/` |
+| `knowledge_quality` | `knowledge/quality/` |
+| `skills_dir` | `.claude/skills/` |
+| `agents_dir` | `.claude/agents/` |
+
+<!-- PATH_TABLE_END -->
 
 ---
 
-## I/O Specification
+## I/O仕様
 
 ### INPUT
-| Type | Description | Required/Optional | Example |
-|------|-------------|-------------------|---------|
-| Target class | Service/UseCase/Model name | Required | `OrderService`, `CreateOrderUseCase` |
-| Repository | Target repository specification | Optional | `backend`, `frontend` |
+| 種別 | 内容 | 必須/任意 | 例 |
+|------|------|-----------|-----|
+| 対象クラス | Service/UseCase/Model名 | 必須 | `OrderService`, `CreateOrderUseCase` |
+| リポジトリ | 対象リポジトリ指定 | 任意 | `backend`, `frontend` |
 
 ### OUTPUT
-| Type | Format | Destination |
-|------|--------|-------------|
-| Service specification summary | Detailed Markdown (method list, dependencies, business rules) | reports/ + stdout (report to Shogun (General)) |
+| 種別 | 形式 | 出力先 |
+|------|------|--------|
+| Service仕様サマリー | 詳細Markdown（メソッド一覧・依存関係・ビジネスルール） | reports/ + stdout（報告） |
 
-### Prerequisites
-- Serena MCP is running
-- Target file has been identified (prior investigation with /current-spec recommended)
+### 前提条件
+- Serena MCP が起動していること
+- 対象ファイルはSerenaのfind_symbolで特定する（事前特定不要）
 
-### Downstream Skills (Pipeline)
+### 後続スキル（パイプライン）
 
-| Skill | Condition | Instruction |
-|-------|-----------|-------------|
-| `/change-impact` | When the task involves changes | After specification summary is complete, report to Shogun (General) and proceed to `/change-impact` upon approval |
-| `/create-pr --plan` | For bug fixes or minor changes | If impact analysis is deemed unnecessary, propose to Shogun (General) for judgment |
+| スキル | 条件 | 命令 |
+|--------|------|------|
+| `/change-impact` | 変更を伴うタスクの場合 | 仕様サマリー完成後、オーナーの承認を得てから `/change-impact` を実行せよ |
+| `/create-pr --plan` | バグ修正・軽微な変更の場合 | 影響分析が不要と判断した場合、オーナーに提案する |
 
-> **Fallback**: If prerequisites are not met, report to the leader and await further instructions.
+> **フォールバック**: 前提条件が成立しない場合は報告して指示を待つ
 
-### Quality Checkpoints
-- [ ] Confirmed with actual code (not assumptions)
-- [ ] Covered all public methods
-- [ ] Documented dependencies (DI)
-- [ ] Extracted business rules and validations
-- [ ] Included file path:line numbers
-- [ ] Checked cross-repository differences
-- [ ] Identified hardcoded locations
-- [ ] (Cross-repo investigation) Documented Source of Truth, sync timing, and inconsistency behavior
+### 品質チェックポイント
+- [ ] 実際のコードを確認したか（推測ではなく）
+- [ ] publicメソッド全てを網羅したか
+- [ ] 依存関係（DI）を明記したか
+- [ ] ビジネスルール・バリデーションを抽出したか
+- [ ] ファイルパス:行番号を明記したか
+- [ ] リポジトリ間の差分を確認したか
+- [ ] ハードコード箇所を特定したか
+- [ ] （横断調査時）Source of Truth・同期タイミング・不整合時挙動を明記したか
 
-## Effort Setting
+## Effort 設定
 
-For large-scale specification investigations (cross-service investigation, tracking 10+ file dependencies), using `/effort xhigh` is recommended.
+大規模な仕様調査（複数 Service の横断調査、10ファイル以上の依存追跡）の場合、`/effort xhigh` を使用することを推奨する。
 
-Reason: High reasoning capacity is effective for exhaustive dependency tracking and hallucination prevention. Particularly improves accuracy in tracking DI bindings, configuration file branching, and dynamic dependencies via reflection.
+理由: 依存関係の網羅的追跡・ハルシネーション防止に高い思考力が有効。特に DI バインディング・設定ファイル分岐・リフレクション経由の動的依存の追跡精度が向上する。
 
-For typical small-scale investigations (single Service, 5 files or fewer), `/effort high` is sufficient.
+通常の小規模調査（単一 Service・5ファイル以下）では `/effort high` で十分。

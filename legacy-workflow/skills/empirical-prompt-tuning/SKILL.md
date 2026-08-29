@@ -1,178 +1,114 @@
 ---
 name: empirical-prompt-tuning
-description: Experimentally evaluate and improve skill definition quality. Uses bias-free separated evaluation and iterative improvement until convergence.
+description: スキル定義の品質を実験的に評価・改善する。評価・改善・再評価を別コンテキストで分離し、収束するまで反復する。スキルの発火率や出力品質に不満があるとき、SKILL.md を改善したいとき、新規スキル作成後の品質検証に使う。
 argument-hint: "<target skill name>"
 ---
 
-> This is a generic skill from [CLysis](https://github.com/t-hasuike/CLysis).
-> Terminology can be customized via `config/terminology.md`.
-> Adapt paths and technology references to match your project.
+# Empirical Prompt Tuning スキル
 
-# Empirical Prompt Tuning Skill
+## 概要
 
-## Overview
+スキル定義（SKILL.md）の品質を、分離評価と反復改善で最適化する。評価者・改善者・再評価者を別コンテキスト（`general-purpose` を個別に起動）で走らせ、改善過程を知らない状態で再評価させることでバイアスを防ぐ。収束判定はメインセッションが行う。
 
-Optimize skill definitions (SKILL.md) through bias-free separated evaluation and iterative improvement.
+対象はスキル定義ファイルのみ。成果物（レポート・コード）のレビューは code-reviewer / doc-reviewer の役割であり本スキルの対象外。
 
-## Role Differentiation from Inspector
+## 実行手順
 
-| Aspect | empirical-prompt-tuning | Inspector |
-|--------|------------------------|-----------|
-| Target | Skill definition files (SKILL.md) | Worker deliverables (reports, code) |
-| Timing | During skill improvement | After deliverable creation |
-| Criteria | Skill clarity, completeness, feasibility | Rule compliance, quality, accuracy |
+### Step 1: ベースライン評価（評価コンテキスト A）
 
-## F002 Compliance
+対象スキルの SKILL.md を読み、以下の 5 軸で 0-10 点評価する。
 
-The leader receives and judges results only. All evaluation and improvement work is delegated to workers.
+| 評価軸 | 内容 |
+|--------|------|
+| 明確性 | 指示が曖昧でなく、実行者が迷わず実行できるか |
+| 網羅性 | 必要なステップ・判断基準・出力形式が揃っているか |
+| 実行可能性 | 前提条件・ツール・権限が現実的に整っているか |
+| 品質ガード | 禁止事項・チェックリスト・フォールバックが設定されているか |
+| 連携性 | 前工程・後工程との接続が明確か |
 
-## Execution Steps
+採点前に `reports/ept_calibration_examples.md` を読み、品質ガード軸はスキル種別（コード系 / 文書系 / プロセス系）ごとの閾値に従う。ファイルが存在しない場合はその旨を記録してスキップする。
 
-### Step 1: Baseline Evaluation (Worker A: Evaluator)
+解析系スキル（current-spec・legacy-decode 等）を評価する場合は `_shared/eval_cases/` の固定ケースを使い、改修前後で同一ケースを実行して点数の変化を根拠にする。
 
-Read the target skill's SKILL.md and score on 5 axes (0-10):
+**弱点理由の書き方**: 7 点未満の軸は、不足・曖昧な点を事実として述べ、SKILL.md の具体的な節を参照する。解決策は提案しない（Step 2 の責務）。
 
-| Axis | Description |
-|------|-------------|
-| Clarity | Instructions are unambiguous; workers can execute without hesitation |
-| Completeness | All steps, criteria, and output formats are defined |
-| Feasibility | Prerequisites, tools, and permissions are realistically available |
-| Quality Guards | Prohibitions, checklists, and fallbacks are in place |
-| Integration | Pre/post pipeline connections are clearly defined |
+**出力**: 評価スコア + 弱点理由（各軸 1-2 文）
 
-**Calibration reference (mandatory)**: Before scoring, read the project's calibration examples file. For Quality Guards axis, apply the skill type-specific threshold checklist (Code-oriented / Document-oriented / Process-oriented).
+### Step 2: 改善提案（改善コンテキスト B）
 
-**Output**: Scores + weakness rationale (1-2 sentences per axis)
+Step 1 の出力（スコア・弱点理由・節参照）を受け取り、改善案を作る。
 
-#### 1a. Weakness Rationale guidance
+| 優先度 | 基準 | 対応 |
+|--------|------|------|
+| P1 | スコア < 5 の軸 | 必ず対応 |
+| P2 | スコア 5-6 の軸 | 対応すべき |
+| P3 | スコア 7-8 の軸 | 余力がある場合のみ |
 
-For axes scored < 7, follow this pattern:
-- State what is missing or ambiguous (observation only)
-- Reference a specific section or step in the SKILL.md
-- Do NOT propose solutions (that is Worker B's responsibility in Step 2)
+- 改善案は SKILL.md の具体的な追記・修正（old -> new）として書く
+- 1 回の改善で変更する箇所は最大 3 箇所
+- 各変更に理由を付け、Step 1 の弱点理由へ必ずトレースバックする
+- 提案前に確認: スキルの目的・スコープを変えていないか、変更対象の箇所が現在の SKILL.md に実在するか、記述が実行可能な具体性を持つか
 
-**Example (correct)**: "Step 2 does not specify how to select among multiple low-scoring axes"
-**Example (incorrect)**: "Add a priority matrix to Step 2" (this is a recommendation, not an observation)
+**出力**: 改善 diff 案 + トレーサビリティ
 
-### Step 2: Improvement Proposal (Worker B: Improver)
+### Step 3: 再評価（再評価コンテキスト C）
 
-Receive Step 1 evaluation results and create improvement proposals focusing on low-scoring axes:
+改善案適用後の SKILL.md を Step 1 と同じ 5 軸で再評価する。**C は A・B とは別に起動し、改善過程を知らない状態で評価する。**
 
-#### 2a. Prioritization criteria
+採点前に確認: 改善後の SKILL.md が構文的に正しい Markdown か、新しい記述が既存の指示と矛盾しないか、例示が具体的で実行可能か、指示フローに循環がないか。
 
-| Priority | Criteria | Action |
-|----------|----------|--------|
-| P1 (highest) | Axes with score < 5 | Must address |
-| P2 | Axes with score 5-6 | Should address |
-| P3 | Axes with score 7-8 | Address only if capacity remains |
+再評価では Step 1 の弱点に改善が直接対応しているか、表面的な改善と構造的な改善を区別して評価する。
 
-Select up to 3 changes targeting P1 first, then P2, avoiding P3 unless critical.
+**出力**: 評価スコア + 7 点未満が残る軸の弱点理由
 
-#### 2b. Data inheritance from Step 1
+### Step 4: 収束判定（メインセッション）
 
-Worker B must extract from Step 1 output:
-- Axis scores → determine priority tier
-- Weakness Rationale → identify specific gaps to address
-- Section references → locate problem areas in SKILL.md
+| 条件 | 判定 |
+|------|------|
+| 全軸 7 点以上 かつ 合計改善幅 < 3 点 | 収束 -> Step 5 |
+| いずれかの軸が 7 点未満 | 未収束 -> Step 2 に戻る（最大 3 回） |
+| 3 回反復後も未収束 | 強制終了 -> 現状ベストで保存 |
 
-- Proposals must be specific additions/modifications to the SKILL.md
-- Maximum 3 changes per improvement round (prevent over-engineering)
-- Include rationale for each change
-- Each change must trace back to a specific Step 1 weakness
+### Step 5: 結果保存
 
-#### 2c. Feasibility check before proposal
+`reports/YYYY.MM.DD_ept_{skill_name}.md` に保存する。
 
-- [ ] Proposed change does not alter skill purpose/scope
-- [ ] Change location exists in current SKILL.md
-- [ ] Proposed text is actionable (not vague aspirational language)
-
-**Output**: Improvement diff (old → new comparison) with traceability to Step 1 weakness
-
-### Step 3: Re-evaluation (Worker C: Re-evaluator)
-
-Re-evaluate the improved SKILL.md using the same 5 axes as Step 1.
-
-**Calibration reference (mandatory)**: Worker C must also read the calibration examples file before scoring, including the skill type-specific Quality Guards section.
-
-**Important**: Worker C must be a separate agent from Workers A and B, evaluating without knowledge of the improvement process (bias prevention).
-
-#### 3a. Quality gate checklist
-
-Before scoring, Worker C must verify:
-- [ ] Improved SKILL.md is syntactically valid Markdown
-- [ ] New text does not contradict existing guidance
-- [ ] Examples are concrete and actionable
-- [ ] No circular dependencies in instruction flow
-
-#### 3b. Re-evaluation focus
-
-- Compare whether improvements directly address Step 1 weaknesses
-- Flag "superficial" vs. "structural" improvements
-- Provide detailed rationale for any axis still below 7
-
-**Output**: Scores + weakness rationale for remaining < 7 axes
-
-### Step 4: Convergence Check (Leader)
-
-| Condition | Decision |
-|-----------|----------|
-| All axes >= 7 AND total improvement < 3 points | Converged → Step 5 |
-| Any axis < 7 | Not converged → Return to Step 2 (max 3 rounds) |
-| After 3 rounds still not converged | Force stop → Save current best |
-
-#### 4a. Convergence criteria rationale
-
-- **All axes >= 7**: No critical gaps remain
-- **Total improvement < 3 points**: Signals diminishing returns
-- **Max 3 rounds**: Follows Pareto principle — 80% of gains achieved in first 2 rounds
-
-### Step 5: Save Results (Worker)
-
-Save to `reports/YYYY.MM.DD_ept_{skill_name}.md` (F006 mandatory).
-
-## Output Format
-
-Save to: `reports/YYYY.MM.DD_ept_{skill_name}.md`
+## 出力フォーマット
 
 ```markdown
 # Empirical Prompt Tuning — {skill_name}
 
-> Date: YYYY-MM-DD
-> Target skill: {skill_name}
-> Iterations: {N}
+> 日付: YYYY-MM-DD
+> 対象スキル: {skill_name}
+> 反復回数: {N}
 
-## Baseline Evaluation
+## ベースライン評価
 
-| Axis | Score | Weakness Rationale |
-|------|-------|-------------------|
+| 評価軸 | スコア | 弱点理由 |
+|--------|--------|---------|
 
-## Improvement History
+## 改善履歴
 
 ### Round {N}
-| Location | Change | Rationale |
-|----------|--------|-----------|
+| 変更箇所 | 改善内容 | 改善理由 |
+|----------|---------|---------|
 
-## Final Evaluation
+## 最終評価
 
-| Axis | Baseline | Final | Improvement |
-|------|----------|-------|-------------|
+| 評価軸 | ベースライン | 最終 | 改善幅 |
+|--------|------------|------|--------|
 
-## Convergence
-- Result: Converged / Not converged (force stopped)
-- Total improvement: {N} points
+## 収束判定
+- 判定: 収束 / 未収束（強制終了）
+- 合計改善幅: {N}点
 ```
 
-## Prohibited Actions
+## 禁止事項
 
-- Leader performing evaluation or improvement directly (F002)
-- Same worker handling both evaluation and improvement (bias risk)
-- More than 3 iterations (diminishing returns)
-- Changing the skill's purpose or scope (this is definition improvement, not redesign)
+- 同一コンテキストが評価と改善を兼務すること
+- 4 回以上の反復
+- スキルの目的・スコープの変更（定義改善であり再設計ではない）
 
-## Subsequent Skills
+## 後続
 
-| Skill | Condition | Instruction |
-|-------|-----------|-------------|
-| `/kpt` | After improvement cycle completes | Record improvement effectiveness in KPT Keep or Try |
-
-> **Fallback**: If the target skill does not exist, report to leader and await instructions.
+改善サイクル完了後、改善効果を `/kpt` の Keep または Try に記録する。対象スキルが存在しない場合は報告して止まる。

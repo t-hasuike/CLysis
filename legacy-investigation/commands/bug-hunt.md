@@ -1,5 +1,5 @@
 ---
-description: Track down bugs — trace symptoms to root cause, identify the exact file and line, and plan the fix. Execute project-guide -> current-spec skill chain.
+description: Track down bugs — trace symptoms to root cause, identify the exact file and line, and plan the fix. Execute context-inject -> current-spec skill chain.
 argument-hint: "<bug symptoms / error description>"
 ---
 
@@ -13,7 +13,7 @@ A workflow for systematically executing from cause identification to fix strateg
 
 ### Step 1: Get Reference Guide
 
-Apply **project-guide** skill:
+Apply **context-inject** skill:
 
 - Identify the document reference order needed for bug fixing
 

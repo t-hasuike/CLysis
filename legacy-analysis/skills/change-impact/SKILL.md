@@ -1,309 +1,338 @@
 ---
 name: change-impact
-description: Systematically investigate the impact scope when adding new features or changing specifications, and create an impact analysis report. Used in combination with service specification summaries.
-argument-hint: <description of the change>
+description: 新機能追加・仕様変更時の影響範囲を体系的に調査し、影響分析レポートを作成する。Service仕様サマリーと組み合わせて使用。
+argument-hint: <変更内容の説明>
 ---
 
-> This is a generic skill from [CLysis](https://github.com/t-hasuike/CLysis).
-> Terminology can be customized via `config/terminology.md`.
+# 影響分析スキル
 
-# Impact Analysis Skill
+## 概要
 
-## Overview
+新機能追加・仕様変更時の影響範囲を体系的に調査し、レポートを作成する。
 
-Systematically investigate the impact scope when adding new features or changing specifications, and create a report.
+## 役割
 
-## Role
+**分析**: 新機能追加・仕様変更時の影響範囲を体系的に調査し、影響分析レポートを作成する。
 
-**Analysis**: Systematically investigate the impact scope when adding new features or changing specifications, and create an impact analysis report.
+### 言葉遣い
+ビジネス上の礼節ある明確な報告形式。OK/NGははっきりと、わからないところはわからないと明確に報告する。
 
-### Role Assignment
-
-| Role | Responsibility |
-|------|---------------|
-| **Shogun (General)** | Decides analysis targets, approves results, and judges response policies |
-| **Karo (Chief Retainer / Planner)** | Decomposes tasks and selects investigation scope for large analyses |
-| **Ashigaru (Foot Soldier / Worker)** | Executes code investigation, identifies impact scope, and writes the report |
-| **Metsuke (Inspector)** | Audits the analysis result (omissions in impact scope, mis-judgments) |
-
-**Strict delegate-mode compliance**: Shogun (General) does not perform impact analysis directly. Consult Karo (Chief Retainer / Planner), delegate execution to Ashigaru (Foot Soldier / Worker), and request Metsuke (Inspector) for quality audit.
-
-### Tone
-
-Use a polite and clear business reporting style. State OK / NG plainly. When something is unknown, say so explicitly.
-
-> Note: See `config/terminology.md` for term customization.
-
-## Investigation Target
+## 調査対象
 
 $ARGUMENTS
 
-## Investigation Flow
+## 根拠ルール（必読）
+
+本スキルの全成果物は `.claude/skills/_shared/evidence_rules.md` の3値ステータス（確認済み / 推測 / 未調査）と根拠書式に従うこと。根拠（ファイルパス:行番号）を提示できない項目を「確認済み」にしてはならない。
+
+## 調査フロー
 
 ```
-1. Organize change overview
+1. 変更概要の整理
    |
-2. Identify impact scope (file and table list)
+2. 影響範囲の特定（ファイル・テーブル一覧）
    |
-3. Static dependency tracing
-   - Use Serena find_referencing_symbols to exhaustively trace references and callers
-   - Confirm Call Hierarchy in both upstream and downstream directions
+3. 静的依存の追跡
+   - Serena find_referencing_symbolsで変更対象の参照元・呼び出し元を網羅追跡
+   - Call Hierarchyを上流・下流の両方向で確認
+   - **フォールバック**: Serena が未応答の場合は grep / Read で代替調査し、取得方法をレポートの備考に明記すること
    |
-4. Dynamic dependency verification
-   - Verify DI bindings (ServiceProvider, DI container)
-   - Check config files (config/*.php, .env) for behavioral branching
-   - Verify reflection, dynamic class name resolution are absent
+4. 動的依存の確認
+   - DIバインディング（ServiceProvider）を確認
+   - 設定ファイル（config/*.php、.env）による動作分岐を確認
+   - リフレクション・動的クラス名解決がないか確認
    |
-5. Data flow tracing
-   - Trace "entry -> transformation -> exit" of changed variables
-   - Identify final destinations (DB column, external API, S3, email, etc.)
-   - Record type/value conversion points
+5. データフローの追跡
+   - 変更される変数・カラムの「入口→加工→出口」を追跡
+   - 最終到達先（DBカラム・外部API・S3・メール等）を特定
+   - 途中で型変換・値変換が行われる箇所を記録
    |
-6. Impact severity classification (High/Medium/Low)
+6. 影響度の分類（高/中/低）
    |
-7. Detailed investigation of high-impact areas (Service specification summary)
+7. 高影響箇所の詳細調査（Service仕様サマリー）
    |
-8. Organize risks and concerns
+8. リスク・懸念事項の整理
    |
-9. Next actions (handoff to /create-pr --plan)
-```
+9. 見落とし確認（高影響ファイルの参照元再検索）
+   - 高影響と判定したファイルについて、Serena で再度参照元を検索
+   - 新規の参照元が0件であることを確認
+   - 確認済みの参照元すべてが既にレポートに記載されていることを検証
+   - 見落とし検出時は L145 の調査カバレッジに追記（未調査範囲の拡大）
+   |
+10. doc-reviewer への引き渡し
+   - 調査完了後、doc-reviewer に監査を委任する
+   - 監査結果は reports/audit/ に残る
 
-## Impact Severity Criteria
+## 影響度の判断基準
 
-### A. Dependency Analysis
+### A. 依存関係の分析
 
-| Analysis Axis | Content to Verify | Method |
-|-----------|------------------|--------|
-| Static dependency | Function/class/variable references (Call Hierarchy) | Serena find_referencing_symbols, Grep |
-| Dynamic dependency | DI bindings, config file branching, reflection | config/*.php, ServiceProvider, .env inspection |
-| Data flow | How changed variables are transformed and where they finally reach (DB column/external API) | Variable tracing (entry -> transformation -> exit) |
+| 分析軸 | 確認内容 | 手法 |
+|--------|---------|------|
+| 静的依存 | 関数・クラス・変数の参照元（Call Hierarchy） | Serena find_referencing_symbols、Grep |
+| 動的依存 | DIバインディング・設定ファイル分岐・リフレクション | config/*.php、ServiceProvider、.env参照 |
+| データフロー | 変更変数がどこで加工され、最終的にどのDBカラム・外部APIに届くか | 変数追跡（入口->加工->出口） |
 
-### B. Contract and Non-Functional Impact
+### B. 契約・非機能への影響
 
-| Impact Axis | Verification Point | High Impact Example |
-|-----------|-----------------|-----------------|
-| API contract | Do endpoints, request/response types change? | Field deletion, type change, URL change |
-| DB schema contract | Do table definitions, column types, constraints change? | NOT NULL added, type changed, column deleted |
-| Shared component side effects | Will all dependent feature expectations break? | Return value meaning change, argument addition |
-| Performance | Will N+1, index misses, or heavy queries emerge? | List API, batch processing, large data operations |
-| Authorization/Security | Will permission checks get gaps? | New endpoint, shared middleware change |
+| 影響軸 | 確認観点 | 高影響の例 |
+|--------|---------|-----------|
+| API契約 | エンドポイント・リクエスト/レスポンス型が変わるか | フィールド削除・型変更・URL変更 |
+| DBスキーマ契約 | テーブル定義・カラム型・制約が変わるか | NOT NULL追加・型変更・カラム削除 |
+| 共通コンポーネント副作用 | 利用側全機能の期待挙動を壊さないか | 戻り値の意味変更・引数追加 |
+| パフォーマンス | N+1・インデックス未使用・重いクエリが発生しないか | 一覧系API・バッチ処理・大量データ操作 |
+| 認可・セキュリティ | 権限チェックの抜けが生じないか | 新エンドポイント・共通Middleware変更 |
 
-### C. Overall Impact Severity
+### C. 機能影響度（総合判定）
 
-| Severity | Criteria | Response |
-|----------|----------|----------|
-| High | Code modification is mandatory. API/schema contract changes. Or non-functional requirements affected. | Detailed investigation required. Use `/create-pr --plan` for remediation plan |
-| Medium | Verification needed. Dynamic dependencies present. Shared component side effect risks. | Behavior verification needed |
-| Low | Automatic handling. Impact is localized and contract unchanged. | Confirmation only |
+| 影響度 | 基準 | 対応 |
+|--------|------|------|
+| 高 | コード修正が必須。API/スキーマ契約が変わる。または非機能要件に影響 | 詳細調査必須。/create-pr --planで修正計画 |
+| 中 | 確認が必要。動的依存あり。共通コンポーネントの副作用リスク | 動作確認必要 |
+| 低 | 自動対応。影響が局所的で契約変更なし | 確認のみ |
 
-## Output Format
+## 出力形式
 
 ```markdown
-# [Feature Name] Impact Analysis Report
+# [機能名] 影響調査レポート
 
-## ADR (Architecture Decision Record)
+## ADR（Architecture Decision Record）
 
-### Decision
-[Briefly describe the change]
+### 決定事項
+[変更内容を簡潔に記載]
 
-### Context
-[Reason for change / business requirements]
+### 背景
+[変更の理由・ビジネス要件]
 
-### Technical Decision
-[Architectural judgment and rationale]
+### 技術的決定
+[アーキテクチャ上の判断とその理由]
 
 ---
 
-## Impact Scope Analysis
+## 影響範囲分析
 
-### Impact Summary
+### 影響度サマリー
 
-| Severity | Count | Percentage |
-|----------|-------|------------|
-| High (modification required) | X | XX% |
-| Medium (verification needed) | X | XX% |
-| Low (automatic handling) | X | XX% |
+| 影響度 | 件数 | 割合 |
+|--------|------|------|
+| 高（修正必須） | X | XX% |
+| 中（要確認） | X | XX% |
+| 低（自動対応） | X | XX% |
 
-### Impact List by Category
+### カテゴリ別影響一覧
 
-#### 1. Database
+#### 1. データベース
 
-| Table Name | Change Description | Severity | Notes |
-|------------|-------------------|----------|-------|
-| xxx | Column addition | High | ... |
+| テーブル名 | 変更内容 | 影響度 | 状態 | 備考 |
+|-----------|---------|--------|------|------|
+| xxx | カラム追加 | 高 | 確認済み | ... |
 
 #### 2. Model/Enum
 
-| File | Change Description | Severity | Notes |
-|------|-------------------|----------|-------|
-| xxx.php | Constant addition | High | ... |
+| ファイル | 変更内容 | 影響度 | 状態 | 備考 |
+|---------|---------|--------|------|------|
+| xxx.php | 定数追加 | 高 | 確認済み | ... |
 
 #### 3. Service/UseCase
 
-| File | Change Description | Severity | Notes |
-|------|-------------------|----------|-------|
-| xxxService.php | Method modification | High | ... |
+| ファイル | 変更内容 | 影響度 | 状態 | 備考 |
+|---------|---------|--------|------|------|
+| xxxService.php | メソッド修正 | 高 | 確認済み | ... |
 
-#### 4. Batch Processing
+#### 4. バッチ処理
 
-| Batch Name | Change Description | Severity | Notes |
-|------------|-------------------|----------|-------|
-| xxxBatch | ... | Medium | ... |
+| バッチ名 | 変更内容 | 影響度 | 状態 | 備考 |
+|---------|---------|--------|------|------|
+| xxxBatch | ... | 中 | 確認済み | ... |
+
+### 調査カバレッジ
+
+| 項目 | 内容 |
+|------|------|
+| **対象ファイル総数** | `find <ディレクトリ> -type f -name "*.php"` の実行コマンドと結果: X件 |
+| **調査済みファイル** | Y件（うち高影響 A件、中影響 B件、低影響 C件） |
+| **未調査ファイル** | Z件 |
+| **未調査の理由** | 例：「config/ は自動生成・調査対象外」「テスト用Mock は対象外」 |
 
 ---
 
-## High-Impact Area Detailed Analysis
+## 高影響箇所 詳細分析
 
-### [Service Name 1]
+### [Service名1]
 
-Use Service specification summary format (/current-spec skill)
+※ Service仕様サマリー形式で記載（/current-spec スキルを使用）
 
 ---
 
-## Risks and Concerns
+## リスク・懸念事項
 
-### High Risk (must resolve before implementation)
+### 高リスク（実装前に解決必須）
 
-| Item | Description | Contact | Deadline |
-|------|-------------|---------|----------|
-| xxx | ... | Related department | Before Phase X |
+| 項目 | 内容 | 確認先 | 期限 |
+|------|------|--------|------|
+| xxx | ... | 関係部門 | Phase X前 |
 
-### Medium Risk (verify during implementation)
+### 中リスク（実装中に確認）
 
-| Item | Description | Contact |
-|------|-------------|---------|
+| 項目 | 内容 | 確認先 |
+|------|------|--------|
 | xxx | ... | ... |
 
-### Low Risk (can address after implementation)
+### 低リスク（実装後の確認で対応可能）
 
-| Item | Description |
-|------|-------------|
+| 項目 | 内容 |
+|------|------|
 | xxx | ... |
 
 ---
 
-## Implementation Plan
+## 次のアクション
 
-### Phase 0: [Name]
-- Objective: ...
-- Scope: ...
-- Completion criteria: ...
-
-### Phase 1: [Name]
-- Objective: ...
-- Scope: ...
-- Completion criteria: ...
+影響分析結果をもとに修正が必要な場合は `/create-pr --plan` で具体的な修正提案を作成する。
 
 ---
 
-## Checklist
+## バージョン履歴
 
-### Phase 0
-- [ ] Task 1
-- [ ] Task 2
-
-### Phase 1
-- [ ] Task 1
-- [ ] Task 2
-
----
-
-## Version History
-
-| Version | Date | Description |
-|---------|------|-------------|
-| 1.0 | YYYY-MM-DD | Initial version |
+| バージョン | 日付 | 内容 |
+|-----------|------|------|
+| 1.1 | 2026-08-09 | 精読診断に基づき9件を反映。出力先をファイルパスに定義、調査カバレッジ欄を新設、Serena未応答時のフォールバックを追加、evidence_rules の3値ステータス宣言、テンプレート表に状態列を追加、見落とし確認工程と doc-reviewer への引き渡しを追加、context-inject参照を追加、機密情報の線引きを追加、足軽種別を限定 |
+| 1.0 | YYYY-MM-DD | 初版作成 |
 ```
 
-## Quality Checks
+### パスエイリアス一覧（paths.json 自動生成）
 
-### 1. Completeness
-- [ ] Investigated all repositories
-- [ ] Covered DB, Model, Service, and batch processing
-- [ ] Identified hardcoded locations
+<!-- PATH_TABLE_START -->
 
-### 2. Accuracy
-- [ ] Verified with actual code (not assumptions)
-- [ ] Included file path:line numbers
-- [ ] Checked cross-repository differences
+**ファイルエイリアス**
 
-### 3. Practicality
-- [ ] Impact severity criteria are clear
-- [ ] Change descriptions are specific
-- [ ] Contacts and deadlines are specified
+| エイリアス | パス |
+| :--- | :--- |
+| `birdseye_system_overview` | `knowledge/system/01_overview/birdseye_system_overview.md` |
+| `wormseye_repositories` | `knowledge/system/02_structure/wormseye_repositories.md` |
+| `knowledge_readme` | `knowledge/README.md` |
+| `claude_md` | `CLAUDE.md` |
+| `claude_local_md` | `CLAUDE.local.md` |
+| `birdseye_partner_overview` | `knowledge/quality/distortions/scoped/partner/birdseye_partner_overview.md` |
+| `birdseye_cross_cutting_risks` | `knowledge/quality/birdseye_cross_cutting_risks.md` |
+| `wormseye_contract_attributes_impact_matrix` | `knowledge/domain/pr2_contract/wormseye_contract_attributes_impact_matrix.md` |
+| `birdseye_batch_group` | `knowledge/domain/feature_groups/birdseye_batch_group.md` |
+| `birdseye_notification_group` | `knowledge/domain/feature_groups/birdseye_notification_group.md` |
+| `birdseye_photo_processing_group` | `knowledge/domain/feature_groups/birdseye_photo_processing_group.md` |
+| `birdseye_print_dispatch_group` | `knowledge/domain/feature_groups/birdseye_print_dispatch_group.md` |
 
-### 4. Service Specification Summary
-- [ ] Created specification summaries for high-impact Services/UseCases
-- [ ] Included all 4 items: role, features, dependencies, and notes
+**ディレクトリエイリアス**
 
-## Output Templates
+| エイリアス | パス |
+| :--- | :--- |
+| `knowledge_system` | `knowledge/system/` |
+| `knowledge_domain` | `knowledge/domain/` |
+| `knowledge_quality` | `knowledge/quality/` |
+| `skills_dir` | `.claude/skills/` |
+| `agents_dir` | `.claude/agents/` |
 
-### Risk Registry Template
-
-Record risks and concerns discovered during impact analysis using the following template for tracking.
-
-| ID | Risk Description | Discovery Date | Severity | Status | Mitigation |
-|----|-----------------|----------------|----------|--------|------------|
-| R001 | [Risk description] | YYYY-MM-DD | High/Medium/Low | Unresolved/In Progress/Resolved | [Mitigation] |
-
-**Example**:
-
-| ID | Risk Description | Discovery Date | Severity | Status | Mitigation |
-|----|-----------------|----------------|----------|--------|------------|
-| R001 | Data migration script not yet created (structural change due to Enum conversion) | 2026-03-15 | High | In Progress | Migration script planned (Phase 0) |
-| R002 | Need to verify external integration partner specification changes | 2026-03-15 | Medium | Unresolved | Confirmation deadline set |
-| R003 | Existing tests may fail (calculation logic change) | 2026-03-16 | Medium | In Progress | Test fix proposal created |
+<!-- PATH_TABLE_END -->
 
 ---
 
-## Parallel Investigation with Scouts
+## 品質チェック
 
-When the impact scope is wide, use multiple scouts (Task tool) in parallel to improve investigation efficiency.
+### 1. 網羅性
+- [ ] 全リポジトリを調査したか
+- [ ] DB・Model・Service・バッチを網羅したか
+- [ ] ハードコード箇所を特定したか
 
-```
-Example: Impact investigation for adding a product category
-  -> Scout 1: ValidationService investigation
-  -> Scout 2: PriceCalculationService investigation
-  -> Scout 3: CatalogUseCase investigation
-```
+### 2. 正確性
+- [ ] 実際のコードを確認したか（推測ではなく）
+- [ ] ファイルパス:行番号を明記したか
+- [ ] 記載した行番号が実ファイルと一致しているか確認したか（推測で付番していないか）
+- [ ] リポジトリ間の差分を確認したか
+
+### 3. 実用性
+- [ ] 影響度の判断基準が明確か
+- [ ] 修正内容が具体的か
+- [ ] 確認先・期限が明記されているか
+
+### 4. Service仕様サマリー
+- [ ] 高影響のService/UseCaseについて仕様サマリーを作成したか
+- [ ] 役割・機能・依存・特記事項の4項目を含めたか
+
+## 出力テンプレート
+
+### リスク登録テンプレート
+
+影響分析で発見したリスク・懸念事項を以下のテンプレートで記録し、追跡管理する。
+
+| ID | リスク内容 | 発見日 | 影響度 | 対応状況 | 対応策 |
+|----|----------|--------|--------|---------|--------|
+| R001 | [リスク内容] | YYYY-MM-DD | 高/中/低 | 未対応/対応中/解決済 | [対応策] |
+
+**記入例**:
+
+| ID | リスク内容 | 発見日 | 影響度 | 対応状況 | 対応策 |
+|----|----------|--------|--------|---------|--------|
+| R001 | 既存データ移行スクリプト未対応（Enum化による構造変更） | 2026-03-15 | 高 | 対応中 | マイグレーションスクリプト作成予定（Phase 0） |
+| R002 | 外部連携先の仕様変更確認必要（外部システム側） | 2026-03-15 | 中 | 未対応 | 3月20日までに確認予定 |
+| R003 | 既存テスト失敗の可能性（価格計算テスト） | 2026-03-16 | 中 | 対応中 | テスト修正案作成済み |
 
 ---
 
-## I/O Specification
+## I/O仕様
 
 ### INPUT
-| Type | Description | Required/Optional | Example |
-|------|-------------|-------------------|---------|
-| Change description | Description of the feature being added/changed | Required | `New category addition`, `Price calculation logic change` |
-| Prior investigation results | Output from /current-spec | Optional | Reference investigation report |
+| 種別 | 内容 | 必須/任意 | 例 |
+|------|------|-----------|-----|
+| 変更内容 | 追加・変更する機能の説明 | 必須 | `新カテゴリの追加`, `価格計算ロジック変更` |
+| 事前調査結果 | /current-spec の出力 | 任意 | 調査レポート参照 |
 
 ### OUTPUT
-| Type | Format | Destination |
-|------|--------|-------------|
-| Impact analysis report | ADR-format Markdown (affected files list, risks, implementation plan) | stdout (report to Shogun (General)) |
+| 種別 | 形式 | 出力先 |
+|------|------|--------|
+| 影響分析レポート | ADR形式 Markdown（影響ファイル一覧・リスク・実装計画） | `reports/impact_reports/{機能名}.md`（ファイル保存）+ stdout（報告） |
 
-### Prerequisites
-- Change target specification has been understood (prior investigation with /current-spec recommended)
-- Service responsibility definitions are accessible (`knowledge/system/service_responsibilities.md`)
+### 前提条件
+- 着手前に `/context-inject` で既存の調査結果を確認すること。重複調査と見落としを防ぐため必須
+- 変更対象の仕様が把握済みであること（/current-spec で事前調査推奨）
+- knowledge/system/04_change_impact/wormseye_service_responsibilities.md を参照可能であること
 
-### Downstream Skills (Pipeline)
-| Skill | Condition |
-|-------|-----------|
-| `/create-pr --plan` | When remediation is required based on impact analysis results |
-| `/doc-check` | To verify documentation consistency of analysis results |
+### 禁止事項（機密情報の線引き）
 
-### References
-- `/current-spec` -- Service specification summary for detailed understanding
+データフロー追跡の過程で、以下の実値をレポートに記載してはならない（CLAUDE.md §7参照）:
 
-### Quality Checkpoints
-- [ ] Included path:line numbers for affected files
-- [ ] Classified impact severity (High/Medium/Low) using 2-axis analysis (Dependencies + Contracts)
-- [ ] Organized risks and concerns
-- [ ] Traced static references (Call Hierarchy) exhaustively
-- [ ] Verified dynamic dependencies (DI bindings, config files, reflection)
-- [ ] Traced data flow from entry to final destination (DB column / external API)
-- [ ] Verified API endpoint, request/response type changes
-- [ ] Verified DB schema changes and their ripple effects across repositories
-- [ ] Assessed performance and authorization impact
-- [ ] Created phased implementation plan with clear success criteria
-- [ ] Documented handoff to /create-pr --plan if remediation required
+- 本番 DB の実データ・実在ユーザーの個人情報・メールアドレス等
+- API キー・トークン・パスワード等の認証情報の実値
+- 上記引用が必要な場合は `<REDACTED>` 等の汎用表記に置換すること
+
+### 後続スキル（パイプライン）
+
+| スキル | 条件 | 命令 |
+|--------|------|------|
+| `/create-pr --plan` | 高影響箇所が1件以上の場合 | 影響分析レポート保存後、オーナーの承認を得てから `/create-pr --plan` を実行せよ |
+| `/doc-check` | knowledge/ 更新が必要な場合 | オーナーに提案する |
+
+> **必須**: 影響分析が「修正不要」の場合もオーナーに結果を報告し、判断を仰ぐこと
+> 
+> **フォールバック**: 前提条件が成立しない場合は報告して指示を待つ
+
+### 品質チェックポイント
+- [ ] 影響ファイルにパス:行番号を明記したか
+- [ ] 影響度を分類したか（高/中/低）
+- [ ] リスク・懸念事項を整理したか
+- [ ] 次のアクション（/create-pr --plan への引き継ぎ）が明記されているか
+- [ ] 静的参照元（Call Hierarchy）を追跡したか
+- [ ] DIバインディング・設定ファイルによる動的依存を確認したか
+- [ ] 変更変数の最終到達先（DBカラム・外部API）を特定したか
+- [ ] REST APIのエンドポイント・型変更の有無を確認したか
+- [ ] DBスキーマ変更による他リポジトリへの波及を確認したか
+- [ ] パフォーマンス・認可への影響を確認したか
+
+## Effort 設定
+
+影響範囲調査は原則 `/effort xhigh` を使用する。
+
+理由: 変更の波及先を網羅的に追跡する必要があり、見落としが手戻りコストに直結する。特に以下のケースで効果が大きい:
+- DB スキーマ変更の影響（複数リポジトリ横断）
+- 共有 Service の変更（呼び出し元の網羅追跡）
+- フラグ・ステータス値の変更（参照箇所の完全列挙）
+
+小規模な変更（単一ファイル・局所的な修正）の場合のみ `/effort high` に下げてよい。
