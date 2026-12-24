@@ -21,7 +21,7 @@ claude
 
 | パス | 内容 |
 |------------|------|
-| `.claude/skills/` | 調査・レビュー・変更の手順（一覧は [.claude/skills/README.md](.claude/skills/README.md)） |
+| `.claude/skills/` | 調査・レビュー・変更の手順（一覧は [.claude/skills/README.md](.claude/skills/README.md)）。`/legacy-usage` とそのテストは、Python の `boto3` を使う |
 | `.claude/agents/` | エージェント定義と、判断に使う資材（`reference/`） |
 | `flows/` | スキルを流す順番の定義（[flows/README.md](flows/README.md)）。`/run-flow` が読む |
 | `knowledge/` | 知識の運用のきまり（[knowledge/README.md](knowledge/README.md)）。保存先を設定しないときの既定の置き場 |
