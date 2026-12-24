@@ -1,0 +1,60 @@
+# 対応表の見本。/process-review と /review-code が、どのリポジトリを一緒に見るかをここで引く。
+# /legacy-difficulty も、直す難しさで数える他リポジトリの相手を、ここの下流から引く。
+# /verification-items は、段階ごとのブランチを、ここの stages から引く。
+#
+# 使い方: このファイルを review_targets.yml に写し（CLysis 直下）、自分の対象システムの値に書き換える。
+#         review_targets.yml は追跡しない（.gitignore）。リポジトリの名前を公開しないため、値は見本に書かない。
+#
+# 用語:
+#   downstream（下流）= 使う側。対象リポジトリの API・DB・バッチ出力・連携内容を使うリポジトリ。
+#                       対象を変えると壊れる可能性がある相手だけを書く。
+#   upstream（上流）  = 提供する側。対象リポジトリが使う API などを提供するリポジトリ。
+#                       先に本番に届いている必要がある相手。下流には入れない（壊れる方向が逆）。
+#   データの流れる向きではなく、「使う・提供する」の向きで決める。
+#
+# 項目:
+#   repo  owner/name。clone は $CLYSIS_REPOS_ROOT/<name> に置く
+#   ref   検索するブランチ。下流は開発の最新が入るブランチ、上流は本番ブランチを書く
+#         （上流は「本番に届いたか」を見るため、既定ブランチでは判定にならない）
+#   why   何を使う関係か。1 行
+#
+# stages（任意）: 段階の名前ごとに、その段階へデプロイされるブランチ。/verification-items が読む。
+#   段階の名前は、CLYSIS_STAGES の名前（未設定なら dev・stg）と「本番」に合わせ、デプロイされる順に書く。
+#   無ければ、/verification-items はデプロイの workflow を読んで推測し、そう書く。
+#   1 つのブランチは 1 つの段階にだけ書く（2 つの段階に同じブランチがあると、そのブランチを base にする PR で /verification-items は止まる）。
+#
+# 下流が無い・まだ分からないときは空（[]）にし、分からないことをコメントに書く。
+# 推測で書くと、無関係なリポジトリを毎回読みに行く。
+
+targets:
+  your-org/backend-api:
+    stages:
+      dev: develop
+      stg: staging
+      本番: main
+    downstream:
+      - repo: your-org/admin-frontend
+        ref: develop
+        why: 管理画面。backend-api の API を呼ぶ
+    upstream: []
+
+  your-org/admin-frontend:
+    downstream: []
+    upstream:
+      - repo: your-org/backend-api
+        ref: main
+        why: API の提供元
+
+# 参照先（任意）。無い項目は、/process-review がその手順を飛ばす。項目ごと消してよい。
+references:
+  # 影響地図: API のパスごとに、下流のどのファイルが使っているかの一覧。{repo} は対象リポジトリの name
+  impact_map:
+    repo: your-org/docs
+    ref: main
+    path: impact-map/{repo}.md
+  # テーブル定義: テーブルごとの列の一覧。{table} はテーブル名
+  table_definitions:
+    repo: your-org/docs
+    ref: main
+    path: database/tables/{table}.html
+    as_of: "2026-01-01"   # いつ時点の定義か

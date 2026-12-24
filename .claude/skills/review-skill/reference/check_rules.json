@@ -1,0 +1,35 @@
+{
+  "rules": [
+    {
+      "id": "status-short-without-uall",
+      "kind": "regex",
+      "scope": "text",
+      "pattern": "git (-C \\S+ )?status --short(?![^\\n]*(-uall|--untracked-files=all))",
+      "message": "git status --short は新しいディレクトリを 1 行にまとめ、中のファイルを出さない。-uall を付ける",
+      "baseline": "#21"
+    },
+    {
+      "id": "test-z-command-substitution",
+      "kind": "regex",
+      "scope": "bash",
+      "pattern": "test -z \"\\$\\(",
+      "message": "test -z \"$(…)\" は、中のコマンドが失敗して出力が空でも通る。st=$(…) && test -z \"$st\" の形にする",
+      "baseline": "#22 のスレッドの追加指摘（基準の 18 件の外）"
+    },
+    {
+      "id": "chain-broken",
+      "kind": "chain-broken",
+      "scope": "bash",
+      "message": "&& でつないだコマンドの途中で && が抜けている。この行が失敗しても次の行が流れる",
+      "baseline": "#4"
+    },
+    {
+      "id": "fetch-not-chained",
+      "kind": "fetch-not-chained",
+      "scope": "bash",
+      "pattern": "^\\s*(git (-C \\S+ )?fetch\\b|gh api\\b.*>)",
+      "message": "取得のコマンド（git fetch、出力をファイルに書く gh api）が && で次の行につながっていない。取得に失敗しても、古い情報か空の出力のまま次の行が流れる",
+      "baseline": "#13"
+    }
+  ]
+}

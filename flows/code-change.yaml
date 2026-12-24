@@ -1,0 +1,122 @@
+# コードを直す流れ（新機能・バグ修正・削除。CLysis のスキル・エージェント定義・CLAUDE.md・スクリプトも含む）。
+# 形式は flows/README.md。流すのは /run-flow code-change。
+# マージはこの流れに入れない（オーナーだけが行う。CLAUDE.md §8）。
+name: code-change
+description: Issue の方針を了承してもらってからブランチを作り、直して検証し、PR を作り、変更の種類に合うレビューと指摘対応を、直すものが無くなるまで繰り返す
+use_when: コードを直すとき（CLAUDE.md §1 の「コードを直す」の行）。knowledge/ の事実の記録は /doc-organize で、この流れではない
+inputs:
+  - Issue（番号か URL）
+  - 対象リポジトリ（名前と、手元のクローンのパス）
+# 往復の上限: 直す（findings）は 3 回まで、レビューは 4 回まで。3 回目の直しもレビューを通してから打ち切る。4 回目の findings は max_visits で打ち切る。publish-findings の取り直しで指摘が増えて findings に戻るのも、findings の 1 回に数える。
+# 指摘対応は findings（/triage-findings）が振り分け、直すものがあれば develop（コード）と publish-findings（push・PR 本文・コメント）を通ってレビューに戻る。
+# 方針が変わると、develop か findings から init-branch に戻り、方針を書き直してから develop・publish を流し直す。書き直しは 2 回まで（init-branch・publish の max_visits 3）。
+# develop の max_visits 6 は、最初の 1 + 指摘対応 3 + 方針の書き直し 2。publish-findings の max_visits 3 は findings と同じ。
+# max_steps 32 は、最悪の流れ 26 工程（init-branch・develop・publish の 3 + 指摘対応 3 回 ×（review-code・review-doc・findings・develop・publish-findings）の 15 + 4 回目の review-code・review-doc の 2 + 方針の書き直し 2 回 × 3 の 6）より大きく取ったもの。
+max_steps: 32
+initial_step: init-branch
+steps:
+  - name: init-branch
+    run:
+      skill: init-branch
+    receives: [Issue（番号か URL）, 対象リポジトリ（名前と、手元のクローンのパス）, 変わる点（方針を書き直すとき）]
+    passes: [方針のコメント, 作業ブランチ]
+    max_visits: 3
+    rules:
+      - when: 方針の了承を得て、作業ブランチができた（方針を書き直したときは、今の作業ブランチをそのまま使う）
+        next: develop
+      - when: 調べた結果、コードを直さずに終わると分かった（調査だけの依頼だった、すでに直っていた）
+        next: COMPLETE
+      - when: オーナーが方針を了承せず、やめると答えた
+        next: ABORT
+
+  - name: develop
+    run:
+      skill: develop-change
+    receives: [方針のコメント, 作業ブランチ, 振り分けた一覧のうちコードを直す指摘（指摘対応のとき）]
+    passes: [変更済みのブランチ, 検証の結果, 実装者, 変わる点（方針が変わるとき）]
+    max_visits: 6
+    rules:
+      - when: 実装の途中で、Issue の目的や設計方針が変わると分かり、変わる点を書いて止めた（develop-change Step 2）
+        next: init-branch
+      - when: 指摘対応（振り分けた一覧のコードを直す指摘を受け取った）で、直して検証の結果を書いた
+        next: publish-findings
+      - when: 約束の検証の方法で確かめ終えた
+        next: publish
+      - when: 検証を実行できず、理由と、同じテストが CI で流れるか（流れなければ「検証されていない」）を書いた（develop-change Step 3）
+        next: publish
+
+  - name: publish
+    run:
+      skill: publish-pr
+    receives: [変更済みのブランチ, 検証の結果, 実装者, 方針のコメント]
+    passes: [PR の URL]
+    max_visits: 3
+    rules:
+      - when: PR の変更にアプリケーションコードがある
+        next: review-code
+      - when: PR の変更が文書（スキル・エージェント定義・CLAUDE.md を含む）だけ
+        next: review-doc
+
+  # アプリケーションコードと文書の両方を含む PR は、review-code の後に review-doc を流す（CLAUDE.md §8）。
+  # 並べて流さないのは、2 つのレビュアーが同じ PR のレビュー中の印（label question）を付けて外すため。
+  - name: review-code
+    run:
+      skill: review-code
+    receives: [PR の URL]
+    passes: [レビューの記録]
+    max_visits: 4
+    rules:
+      - when: PR の変更に文書もある
+        next: review-doc
+      - when: PR の変更がアプリケーションコードだけ
+        next: findings
+
+  - name: review-doc
+    run:
+      agent: doc-reviewer
+    args: PR の変更のうち文書（スキル・エージェント定義・CLAUDE.md を含む）を監査し、reports/audit/ に記録する
+    receives: [PR の URL]
+    passes: [レビューの記録]
+    max_visits: 4
+    rules:
+      - when: 監査の記録ができた
+        next: findings
+
+  # 指摘の有無や重さで飛ばさず、レビューの後は必ず findings に進む。
+  # findings（/triage-findings）は、レビューの記録の指摘と PR の 3 つの経路の指摘を 1 件ずつ確かめて振り分け、ファイル・PR は変えない。
+  # 直すもの（コードか PR 本文）が 1 つでもあれば、develop（コード）と publish-findings を通ってレビューに戻る（2026-12-18 オーナー決定）。PR 本文は push せずに直すが、レビューは本文の件数と書き方も見るため。
+  # 直すものが無いときも publish-findings を通し、判定とレビューの記録の中身を PR のコメントに投稿してから終える。ただし、コメントの前の取り直しで確かめていない指摘が増えたら findings に戻る。
+  # 3 回目（max_visits）で直すか、3 回目の後の取り直しで指摘が増えると、次の findings は上限で ABORT になる。
+  - name: findings
+    run:
+      skill: triage-findings
+    receives: [PR の URL, レビューの記録, 対象リポジトリ（名前と、手元のクローンのパス）, 確かめていない指摘（publish-findings の取り直しで増えて戻ったとき）]
+    passes: [振り分けた一覧, 経路ごとの件数, レビューの記録の判定と問いかけ, 変わる点（方針が変わるとき）]
+    max_visits: 3
+    rules:
+      - when: 指摘が Issue の目的や設計方針を変えると分かり、直さずに変わる点を書いて止めた（triage-findings Step 3）
+        next: init-branch
+      - when: 未解消の指摘に、コードを直すものがある
+        next: develop
+      - when: コードを直すものは無く、PR 本文を直すものがある（直さないものが混ざっていてもよい）
+        next: publish-findings
+      - when: 直すものが無い（すべての指摘が解消済みか、直さない理由がある）
+        next: publish-findings
+
+  # 指摘対応の公開。PR は作らず、push（コードを直したとき）・PR 本文の直し・PR へのコメントを行う（publish-pr Step 7）。
+  - name: publish-findings
+    run:
+      skill: publish-pr
+    args: --findings
+    receives: [PR の URL, 振り分けた一覧, 経路ごとの件数, レビューの記録の判定と問いかけ, 変更済みのブランチと検証の結果（コードを直したとき）, 対象リポジトリ（名前と、手元のクローンのパス）]
+    passes: [PR のコメント（経路ごとの対応件数と検証の結果）, 確かめていない指摘（コメントの前の取り直しで増えたとき）]
+    max_visits: 3
+    rules:
+      - when: 直したもの（コミットか PR 本文）が無く、コメントの前の取り直しで、確かめていない指摘が増えた（publish-pr Step 7 の 3）
+        next: findings
+      - when: 直したもの（コミットか PR 本文）が無く、PR のコメントだけを投稿した
+        next: COMPLETE
+      - when: 直した（コミットを push したか、PR 本文を直した）。PR の変更にアプリケーションコードがある
+        next: review-code
+      - when: 直した（コミットを push したか、PR 本文を直した）。PR の変更が文書だけ
+        next: review-doc
