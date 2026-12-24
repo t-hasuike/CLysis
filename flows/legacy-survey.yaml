@@ -1,0 +1,34 @@
+# レガシーシステムのリポジトリ全体の土台づくりの流れ。
+# 形式は flows/README.md。流すのは /run-flow legacy-survey。
+# 保存先への PR で終わる。マージはこの流れに入れない（オーナーだけが行う。CLAUDE.md §8）。
+# 1 つの機能の解明（flows/legacy-decode.yaml）は、この流れの PR（1 本）がマージされてから別に流す。解明は土台を保存先から読むため。
+# オーナーへの質問: /legacy-survey は質問をチャットに提示するだけで、答えを待たずに下書きを出す（legacy-survey/SKILL.md の Step 4 → Step 5）。
+# この流れも答えを待たずに保存先への反映に進む。質問は、後のどの工程も受け取らないので、/run-flow が終わりの報告に載せる（run-flow/SKILL.md の Step 4）。
+# 保存先への反映は 1 工程・1 本の PR にする。/doc-organize --promote は、1 回の実行で、統合する下書きと、--whole の後ろに並べた丸ごと置く下書きの両方を受ける。
+# 下書きの種類は /legacy-survey が分けて出す（legacy-survey/SKILL.md の Step 5）。
+name: legacy-survey
+description: リポジトリ全体の土台（鳥瞰図・リポジトリ一覧・技術スタック・流れの図の初版）をコードから集めて下書きにし、保存先への PR にする
+use_when: 初めて扱うリポジトリと、前回の土台づくりから変わったリポジトリで、1 つの機能の解明（/run-flow legacy-decode）の前に流すとき
+inputs:
+  - 対象リポジトリ（名前と、手元のクローンのパス。複数可）
+max_steps: 3
+initial_step: survey
+steps:
+  - name: survey
+    run:
+      skill: legacy-survey
+    receives: [対象リポジトリ（名前と、手元のクローンのパス。複数可）]
+    passes: [保存先にまだ無い文書の下書き, 保存先にすでにある文書に足す下書き, オーナーへの質問]
+    rules:
+      - when: 下書きができた（前回から変化なしのときの、鳥瞰図の冒頭の表だけの下書きを含む）
+        next: organize
+
+  - name: organize
+    run:
+      skill: doc-organize
+    args: --promote <保存先にすでにある文書に足す下書き> --whole <保存先にまだ無い文書の下書き>...（1 回の実行で両方を 1 本の PR にする。片方しか無いときは、ある方だけを渡す）
+    receives: [保存先にまだ無い文書の下書き, 保存先にすでにある文書に足す下書き]
+    passes: [保存先への PR, doc-organize の実行の記録]
+    rules:
+      - when: 保存先への PR ができた
+        next: COMPLETE

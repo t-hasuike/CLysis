@@ -1,0 +1,9 @@
+{
+  "env": {
+    "CLYSIS_REPOS_ROOT": "../repositories/<org>",
+    "CLYSIS_KNOWLEDGE_REPO": "../repositories/<org>/<knowledge-repo>",
+    "CLYSIS_KNOWLEDGE_DIR": "docs",
+    "CLYSIS_KNOWLEDGE_RULES": "docs/DOCS.md",
+    "CLYSIS_STAGES": "dev,stg"
+  }
+}

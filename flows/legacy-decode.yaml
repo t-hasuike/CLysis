@@ -1,0 +1,85 @@
+# レガシーシステムの 1 つの機能を解明する流れ。
+# 形式は flows/README.md。流すのは /run-flow legacy-decode。
+# 保存先への PR で終わる。マージはこの流れに入れない（オーナーだけが行う。CLAUDE.md §8）。
+# リポジトリ全体の土台は、先に flows/legacy-survey.yaml で作り、その PR（1 本）がマージされてから流す。
+# review の判定の条件と、判定ごとの行き先の正本は .claude/skills/legacy-decode/reference/phase3_detail.md §3.5。
+# この定義には条件を書き写さず、監査記録に書かれた行き先だけで次の工程を決める。
+# 往復の上限: dig → review（Phase 1 → 2 → 3）の 1 周を 1 サイクルと数え、サイクルは 3 回まで。plan（Phase 0）に戻っても数え続ける（legacy-decode/SKILL.md §3.4）。
+# サイクルの番号は dig を流した回数で、流す者が review に渡す。判定保留でやり直す review には、同じ番号を渡す。
+# 3 サイクル目の行き先（成果物化に進むか、未完了で止めるか）は §3.5 が決めるので、max_visits は 3 サイクルを超えないための安全網。
+# review の max_visits 6 は、3 サイクルに、判定保留でやり直す分を 1 サイクルに 1 回まで見込んだもの。
+# max_steps 15 は、最悪の流れ 14 工程（plan 3 + dig 3 + review 6 + output 1 + organize 1）より大きく取ったもの。
+# 保存先への反映は 1 工程・1 本の PR にする。/doc-organize --promote は、1 回の実行で、統合する下書きと、--whole の後ろに並べた丸ごと置く下書きの両方を受ける。
+# 下書きの種類は /legacy-decode の Phase 4 が分けて出す（legacy-decode/SKILL.md §4.4）。
+# /legacy-evaluation・/legacy-difficulty・/legacy-usage は入れない（.claude/skills/README.md「3. レガシー解明フロー」の、定義に入れなかった続き）。
+name: legacy-decode
+description: 1 つの機能の解明を、計画・掘削と分析・独立監査・成果物化の順に流し、監査の行き先で戻りながら、下書きを保存先への PR にする
+use_when: レガシーシステムの 1 つの機能・1 つのリポジトリを解明して、逆生成仕様書と地図に足す事実を保存先に残すとき（土台が保存先にあること）
+inputs:
+  - 対象リポジトリ（名前と、手元のクローンのパス）
+  - 解明する機能
+max_steps: 15
+initial_step: plan
+steps:
+  - name: plan
+    run:
+      skill: legacy-decode
+    args: Phase 0（解明計画。監査記録の行き先で戻ったときは、計画を見直す）
+    receives: [対象リポジトリ（名前と、手元のクローンのパス）, 解明する機能, 監査記録（行き先で戻ったとき）]
+    passes: [解明計画書]
+    max_visits: 3
+    rules:
+      - when: 解明対象が再検討要と判定された（すでに逆生成仕様書がある機能など。Phase 0 のチェックリスト）
+        next: ABORT
+      - when: 解明計画書（スコープ・問い・品質ゲート）ができた
+        next: dig
+
+  - name: dig
+    run:
+      skill: legacy-decode
+    args: Phase 1〜2（掘削と分析。監査記録の行き先で戻ったときは、追加の掘削と根拠の強化）
+    receives: [解明計画書, 監査記録（行き先で戻ったとき）]
+    passes: [掘削・分析レポート, サイクルの番号（dig を流した回数）]
+    max_visits: 3
+    rules:
+      - when: 掘削・分析レポートができた
+        next: review
+
+  - name: review
+    run:
+      agent: doc-reviewer
+    args: legacy-decode の Phase 3 の独立監査として、掘削・分析レポートを .claude/skills/legacy-decode/reference/phase3_detail.md の手順で監査し、渡されたサイクルの番号と前の監査記録を使って、§3.5 の表で判定と行き先を決めて監査記録に書く
+    receives: [解明計画書, 掘削・分析レポート, サイクルの番号（dig を流した回数）, 前の監査記録（2 サイクル目以降と、判定保留のやり直しのとき）]
+    passes: [監査記録（判定と行き先）]
+    max_visits: 6
+    rules:
+      - when: 監査記録が判定保留のまま（判定に使う値が欠けていて、行き先が決まっていない）
+        next: review
+      - when: 監査記録の行き先が Phase 4 へ進まない（未完了として止め、オーナーに報告する）
+        next: ABORT
+      - when: 監査記録の行き先が Phase 4 へ進む（上限により進む場合を含む）
+        next: output
+      - when: 監査記録の行き先が Phase 1 へ戻る
+        next: dig
+      - when: 監査記録の行き先が Phase 0 へ戻る
+        next: plan
+
+  - name: output
+    run:
+      skill: legacy-decode
+    args: Phase 4（成果物化。逆生成仕様書と地図に足す事実の下書きを出す）
+    receives: [解明計画書, 掘削・分析レポート, 監査記録（判定と行き先）]
+    passes: [保存先にまだ無い文書の下書き, 保存先にすでにある文書に足す下書き]
+    rules:
+      - when: 下書き（新しい逆生成仕様書など、保存先にまだ無い文書の下書きと、保存先にすでにある文書に足す下書きの、どちらかまたは両方）ができた
+        next: organize
+
+  - name: organize
+    run:
+      skill: doc-organize
+    args: --promote <保存先にすでにある文書に足す下書き> --whole <保存先にまだ無い文書の下書き>...（1 回の実行で両方を 1 本の PR にする。片方しか無いときは、ある方だけを渡す）
+    receives: [保存先にまだ無い文書の下書き, 保存先にすでにある文書に足す下書き]
+    passes: [保存先への PR, doc-organize の実行の記録]
+    rules:
+      - when: 保存先への PR ができた
+        next: COMPLETE

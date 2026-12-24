@@ -1,21 +1,43 @@
-# CLysis working directories (contain project-specific information)
-# Remove lines below if you want to version-control these directories
-knowledge/
+# Agent control layer (Claude Code specific)
+# .claude/ 全体除外を解除: agents/・skills/・settings.json・hooks/ を他者と共有するため
+# 以下の個別ファイルのみ除外継続
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+# エージェントのメモリ（レビュアーの未解決事項の索引）。対象システムの事情を含み、正本の監査記録も共有しないので手元だけで持つ
+.claude/agent-memory/
+CLAUDE.local.md
+DEVELOPMENT.md
+
+# 知識の文書。このリポジトリは公開なので、保存先（CLYSIS_KNOWLEDGE_REPO）を設定し忘れても、対象システムの知識が入らないようにする。運用のきまり（README.md）だけを追跡する
+knowledge/*
+!knowledge/README.md
+
+# Working documents
 reports/
-workspace/
+# セッション間の引き継ぎと /run-flow の実行の記録。対象システムの事情を含むので手元だけで持つ
+workspace/in_progress/*
+!workspace/in_progress/.gitkeep
+workspace/archive/
 
-# OS
+# Scripts (local environment specific)
+scripts/
+
+# Templates
+templates/
+
+# OS files
 .DS_Store
-Thumbs.db
 
-# Node
-node_modules/
+# Codex CLI が作業ディレクトリに吐く診断ログ（アカウント識別子を含む）
+error.log
 
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
+# 本番データ・個人情報を含む調査データ（CLAUDE.md §7）
+# リポジトリ外へ退避すること。ここに置かない
+incident/
 
-# Logs
-*.log
+# legacy-usage スキルの設定とラン（アカウント ID・ログの集計が入る）
+/collection.json
+/collection-runs/
+
+# process-review・review-code・legacy-difficulty・verification-items の対応表の実物（見本は review_targets.example.yml）
+/review_targets.yml
