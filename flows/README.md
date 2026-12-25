@@ -89,7 +89,7 @@ python3 flows/bin/check_flows.py flows/x.yaml
 python3 -m unittest discover -s flows/tests # 検査のテスト
 ```
 
-終了コード: 0 = 誤り無し、1 = 誤りあり（1 件 1 行で `<ファイル>: <誤り>` を出す）、2 = 実行できない（PyYAML が無い・引数のファイルや `flows/` が無い・UTF-8 で読めない）。PyYAML が要る（`python3 -m pip install pyyaml`）。
+終了コード: 0 = 誤り無し、1 = 誤りあり（1 件 1 行で `<ファイル>: <誤り>` を出す）、2 = 実行できない（PyYAML が無い・引数のファイルや `flows/` が無い・UTF-8 で読めない）。PyYAML が要る（CLysis の直下で `python3 -m pip install --require-hashes --only-binary :all: -r requirements.txt`）。
 
 | 検査 | 誤りの例 |
 | :--- | :--- |
