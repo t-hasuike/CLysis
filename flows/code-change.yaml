@@ -11,8 +11,8 @@ inputs:
 # 指摘対応は findings（/triage-findings）が振り分け、直すものがあれば develop（コード）と publish-findings（push・PR 本文・コメント）を通ってレビューに戻る。
 # 方針が変わると、develop か findings から init-branch に戻り、方針を書き直してから develop・publish を流し直す。書き直しは 2 回まで（init-branch・publish の max_visits 3）。
 # develop の max_visits 6 は、最初の 1 + 指摘対応 3 + 方針の書き直し 2。publish-findings の max_visits 3 は findings と同じ。
-# max_steps 32 は、最悪の流れ 26 工程（init-branch・develop・publish の 3 + 指摘対応 3 回 ×（review-code・review-doc・findings・develop・publish-findings）の 15 + 4 回目の review-code・review-doc の 2 + 方針の書き直し 2 回 × 3 の 6）より大きく取ったもの。
-max_steps: 32
+# max_steps 36 は、最悪の流れ 30 工程（init-branch・develop・publish の 3 + 指摘対応 3 回 ×（review-code・review-doc・review-skill・findings・develop・publish-findings）の 18 + 4 回目の review-code・review-doc・review-skill の 3 + 方針の書き直し 2 回 × 3 の 6）より大きく取ったもの。
+max_steps: 36
 initial_step: init-branch
 steps:
   - name: init-branch
@@ -68,7 +68,9 @@ steps:
     rules:
       - when: PR の変更に文書もある
         next: review-doc
-      - when: PR の変更がアプリケーションコードだけ
+      - when: PR の変更がアプリケーションコードだけ。対象リポジトリが CLysis で、`.claude/skills/**` のスクリプトなどがある
+        next: review-skill
+      - when: PR の変更がアプリケーションコードだけ。上の行に当たらない
         next: findings
 
   - name: review-doc
@@ -79,7 +81,21 @@ steps:
     passes: [レビューの記録]
     max_visits: 4
     rules:
-      - when: 監査の記録ができた
+      - when: 監査の記録ができた。対象リポジトリが CLysis で、PR の変更に `.claude/skills/**` がある
+        next: review-skill
+      - when: 監査の記録ができた。上の行に当たらない
+        next: findings
+
+  # 文書として正しいか（review-doc）とは別に、実行者が手順を流したときの誤りを見る（2026-12-27 オーナー決定。Issue #46）。
+  # review-doc と並べて流さないのは、エージェントの工程（review-doc）を parallel に入れられないため（flows/README.md）。
+  - name: review-skill
+    run:
+      skill: review-skill
+    receives: [PR の URL]
+    passes: [レビューの記録]
+    max_visits: 4
+    rules:
+      - when: 監査の記録ができた（候補が 0 件のときを含む）
         next: findings
 
   # 指摘の有無や重さで飛ばさず、レビューの後は必ず findings に進む。

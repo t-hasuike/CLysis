@@ -23,7 +23,7 @@
 | 13 | `/kpt` | ふりかえり（Keep/Problem/Try） | マイルストーン区切り | KPT レポート |
 | 16 | `/legacy-usage` | レガシーシステムが本番で実際に使われているかを確かめる。CloudWatch のログと利用量を読み取り専用で集め、`/legacy-decode` が作ったコード側の記録と照合する。コードは読まない（コードを読んで動きを解明するのは `/legacy-decode`） | モード（plan / dynamic / correlate / all）・設定ファイル。照合には `/legacy-decode` の記録（Phase 3 を通ったもの） | 新規ラン（`evidence.jsonl`・`gaps.jsonl`・`correlations.jsonl`・`report.md`・`manifest.json`） |
 | 17 | `/verification-items` | PR やリリースを取り込む前に、dev・stg・本番で何を確かめたら取り込んでよいかの検証項目を作る。変更の全件（デプロイの差分を含む）と項目を対応させ、`.claude/skills/verification-items/reference/verification_items_template.md` の形で書く | `OWNER/REPO#N`・[種類]・[段階] | 検証項目の下書き（投稿はオーナーの指示） |
-| 18 | `/review-skill` | CLysis のスキル（`.claude/skills/**`）を、実行者が書かれたとおりに流したときの誤り（失敗で次へ進む・前提の状態が崩れる・片付けが他のものを消す など）の候補を挙げる。オーナーが指示したときだけ流す。実行者は doc-reviewer | PR 番号、またはスキルのパス | 監査記録（機械の検査の結果・候補・F01〜F09 の判定） |
+| 18 | `/review-skill` | CLysis のスキル（`.claude/skills/**`）を、実行者が書かれたとおりに流したときの誤り（失敗で次へ進む・前提の状態が崩れる・片付けが他のものを消す など）の候補を挙げる。`/run-flow code-change` でスキルを変えた PR と、オーナーが指示したときに流す。実行者は doc-reviewer | PR 番号、またはスキルのパス | 監査記録（機械の検査の結果・候補・F01〜F09 の判定） |
 | 19 | `/run-flow` | `flows/` の流れの定義（`flows/<名前>.yaml`）を読み、書かれた順にスキルとエージェントを流す。止まるのは、流しているスキルが自分の止まる条件に当たったときと、流す前に外してよい工程を尋ねるときだけ | 流れの名前・定義の `inputs`、または `--resume` 実行の記録 | 終わり方（完了・打ち切り・止まった）と、最後の工程が渡したもの・途中の工程が渡して後のどの工程も受け取らなかったもの、実行の記録（`workspace/in_progress/`。完了・打ち切りで終えたら `workspace/archive/` に移す。止まったときは移さない） |
 
 エージェント（`.claude/agents/`）: code-reviewer（アプリケーションコードと対応案が効くかの独立レビュー）、doc-reviewer（文書として正しいかの独立レビュー）、investigator（読み取り専用の調査。変更の影響範囲の調査も受け持つ）。汎用の探索は built-in の Explore、並列作業は general-purpose を使う。
@@ -53,7 +53,7 @@
 - `/credential-review` — push・PR 本文・指摘対応の PR のコメント・Issue の方針のコメント・doc-organize の push（保存先と CLysis 側）と PR 本文の前の認証情報の実値の検査
 - `/review-code` — PR品質レビュー
 - `/review-datamodel` — 論理データモデル設計審査
-- `/review-skill` — スキルの手順の誤りの候補（オーナーの指示で、doc-reviewer が実行）
+- `/review-skill` — スキルの手順の誤りの候補（`/run-flow code-change` の工程か、オーナーの指示で、doc-reviewer が実行）
 - `/verification-items` — 取り込む前の検証項目（dev・stg・本番）の作成
 
 ### ドキュメント系
