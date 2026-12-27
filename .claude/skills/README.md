@@ -17,9 +17,10 @@
 | 8+++ | `/triage-findings` | PR の指摘を 3 つの経路とレビューの記録から全部取り、1 件ずつ今のファイルに当てて振り分ける（ファイル・PR は変えない） | PR 番号・リポジトリパス・[レビューの記録]・[確かめていない指摘の件数と ID] | 振り分けた一覧・経路ごとの件数・[変わる点] |
 | 8++++ | `/credential-review` | push と投稿の前に、push 対象の全コミットの追加行（または PR 本文案・PR のコメントの本文案・Issue に投稿する方針の下書き）の認証情報の実値を候補として列挙（publish-pr の Step 2・Step 4・Step 7、init-branch の Step 6、doc-organize の共通 3 から呼ぶ） | リポジトリパス・ベースブランチ、または --body 本文案のパス | 候補一覧（0 件なら 1 行） |
 | 9 | `/review-code` | PRレビュー（目的・成果、欠陥、非機能品質、技術的負債、解消容易性を評価する）。実行者は code-reviewer | PR番号・リポジトリ | レビュー報告書（判定と、オーナーに求める判断） |
+| 9+ | `/process-review` | PR が変えた要素を、変更ファイルの外と下流リポジトリで探し、意味・振る舞い・構造のいずれが変わるかを判定する。使い始めた要素が上流の本番ブランチに届いているかも見る。網羅レビューは `/review-code` | PR番号・リポジトリ（owner/repo） | 工程またぎレビューの結果（そのまま出力する。報告書のファイルは作らない） |
 | 10 | `/review-datamodel` | 論理データモデルの設計審査 | モデル定義ファイル・[--diff] | 設計審査レポート |
 | 11 | `/doc-check` | 保存先の決まりに照らした文書の診断 | 対象スコープ | 違反の一覧（リンク・ファイル名・索引・冒頭の欄・昇格の前提） |
-| 12 | `/doc-organize` | 保存先の文書の整理（昇格・移動・改名・更新） | --promote [<統合>...] [--whole <丸ごと置く>...] / --move / --update | 保存先への PR と実行の記録 |
+| 12 | `/doc-organize` | 保存先の文書の整理（昇格・移動・改名・更新） | --promote [<統合>...] [--whole <丸ごと置く>...] / --move / --update | 保存先への PR と実行の記録（保存先が設定されていなければ、手元の `knowledge/` への書き込みと実行の記録） |
 | 13 | `/kpt` | ふりかえり（Keep/Problem/Try） | マイルストーン区切り | KPT レポート |
 | 16 | `/legacy-usage` | レガシーシステムが本番で実際に使われているかを確かめる。CloudWatch のログと利用量を読み取り専用で集め、`/legacy-decode` が作ったコード側の記録と照合する。コードは読まない（コードを読んで動きを解明するのは `/legacy-decode`） | モード（plan / dynamic / correlate / all）・設定ファイル。照合には `/legacy-decode` の記録（Phase 3 を通ったもの） | 新規ラン（`evidence.jsonl`・`gaps.jsonl`・`correlations.jsonl`・`report.md`・`manifest.json`） |
 | 17 | `/verification-items` | PR やリリースを取り込む前に、dev・stg・本番で何を確かめたら取り込んでよいかの検証項目を作る。変更の全件（デプロイの差分を含む）と項目を対応させ、`.claude/skills/verification-items/reference/verification_items_template.md` の形で書く | `OWNER/REPO#N`・[種類]・[段階] | 検証項目の下書き（投稿はオーナーの指示） |
@@ -52,6 +53,7 @@
 - `/triage-findings` — PR の指摘を取って振り分ける（指摘対応の入口）
 - `/credential-review` — push・PR 本文・指摘対応の PR のコメント・Issue の方針のコメント・doc-organize の push（保存先と CLysis 側）と PR 本文の前の認証情報の実値の検査
 - `/review-code` — PR品質レビュー
+- `/process-review` — PR の変更が、変更ファイルの外と下流・上流のリポジトリに及ぼす影響の確認
 - `/review-datamodel` — 論理データモデル設計審査
 - `/review-skill` — スキルの手順の誤りの候補（`/run-flow code-change` の工程か、オーナーの指示で、doc-reviewer が実行）
 - `/verification-items` — 取り込む前の検証項目（dev・stg・本番）の作成
