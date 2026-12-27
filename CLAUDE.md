@@ -27,7 +27,7 @@ CLysis は対象システムの発掘調査に使うスキルとエージェン�
 | コードを直す（新機能・バグ修正・削除。CLysis のスキル・エージェント定義・CLAUDE.md・スクリプトも含む。knowledge/ の事実の記録は /doc-organize） | `/run-flow code-change`（工程は `flows/code-change.yaml`）。この流れを通さずに始めた作業（流れを使う前に方針を了承した Issue・すでにある PR の指摘対応）の続きは、`/develop-change`（方針のコメントと作業ブランチが無ければ `/init-branch` から）と `/publish-pr` で進める。すでにある PR の指摘への対応は、`/triage-findings`（指摘を取って振り分ける）→ `/develop-change`（コードを直す指摘があるとき）→ `/publish-pr --findings` の順に呼ぶ |
 | アプリケーションコードの PR や、Issue・コメント・計画書の対応案が対象システムで効くかをレビューする | `code-reviewer` に委任する。メインセッションが自分でレビューしない（§8）。「問題はあるか」「矛盾はあるか」と聞かれたときも同じ |
 | 文書・計画書・報告書が文書として正しいか（引用・件数・置き場・決まり）をレビューする | `doc-reviewer` に委任する。同上 |
-| CLysis のスキル（`.claude/skills/**`）のレビューを指示された（実行者が手順を流したときの誤りを見る） | `/review-skill`（実行者は doc-reviewer）。文書として正しいかは上の行の doc-reviewer の監査で別に見る |
+| CLysis のスキル（`.claude/skills/**`）のレビューを指示された（実行者が手順を流したときの誤りを見る） | `/review-skill`（実行者は doc-reviewer）。文書として正しいかは上の行の doc-reviewer の監査で別に見る。`/run-flow code-change` では、スキルを変えた PR に指示が無くても流れる |
 | PR やリリースを取り込む前に、dev・stg・本番で何を確かめるかの検証項目を作る | `/verification-items` |
 | レビューの監査記録を受け取った | 末尾の「knowledge 候補」のうち対象システムの知識でないもの（道具の挙動など）は §5 に掛けず取り込まず、理由を監査記録に追記する。残りは §5 の決定木で置き場を決めて取り込む（昇格手順は §6） |
 | 歪み・バグに見えるコードに遭遇した | §4 の仕様判定 →（振る舞いが負債と確定した場合と、仕様と確定した振る舞いを実現する構造の負担を見る場合）`knowledge/quality/distortions/wormseye_distortion_risk_definitions.md` |
