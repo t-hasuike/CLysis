@@ -8,9 +8,12 @@
 #
 # 入力: stdin に JSON。実行対象コマンド文字列は .tool_input.command。
 # 出力: 拒否するときだけ、stdout に hookSpecificOutput.permissionDecision（deny）を含む JSON。
-#       deny 判定は終了コードではなく JSON で表現し、常に exit 0 で終える。
+#       deny 判定は終了コードではなく JSON で表現し、入力が JSON として読めれば exit 0 で終える。
 #       拒否しないときは何も出さず、通常の権限の確認に任せる。allow を返すと確認が省かれ、
 #       pip install や npm install なども確認なしで実行されるため、返さない。
+#
+# このスクリプトを変えたら、リポジトリのルートで python3 -m unittest discover -s .claude/hooks/tests を流す
+# （CI でも PR と main への push のたびに走る）。
 #
 # 判定条件（誤検知対策）:
 #   1. シングルクオート・ダブルクオートで囲まれた部分文字列を除去してから判定する。

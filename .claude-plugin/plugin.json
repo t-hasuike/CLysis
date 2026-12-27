@@ -1,0 +1,33 @@
+{
+  "name": "clysis",
+  "version": "0.1.0",
+  "description": "Skills, review agents and flow definitions for excavating legacy systems",
+  "skills": ["./.claude/skills"],
+  "agents": [
+    "./.claude/agents/code-reviewer.md",
+    "./.claude/agents/doc-reviewer.md",
+    "./.claude/agents/investigator.md"
+  ],
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/.claude/hooks/git-destructive-command-guard.sh\"" }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "sed 's#agent-memory/clysis-#agent-memory/#g' | bash \"${CLAUDE_PLUGIN_ROOT}/.claude/hooks/agent-memory-rule-guard.sh\"" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/plugin/context.sh\" SessionStart" } ] }
+    ],
+    "SubagentStart": [
+      { "hooks": [ { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/plugin/context.sh\" SubagentStart" } ] }
+    ]
+  }
+}

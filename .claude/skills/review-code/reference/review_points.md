@@ -2,7 +2,7 @@
 
 review-code の手順 4・5 で使う。探すものの一覧はここだけに置く。
 
-一覧は 2 つの表からなる。**確かめる事実**（何を読むか）と、**評価の問い**（読んだ事実から何を判断するか）である。1 回確かめた事実を、複数の評価軸（`review_policy.md` §2）の問いで使う。問いを足す・消すときは、どの評価軸の問いかと、使う事実を先に決める。報告書の検査（`bin/check_review_record.sh`）は、評価の問いの表から観点の ID を読むので、表を変えたら `.claude/skills/review-code` で `python3 -m unittest discover -s tests` を流す（CI では走らない）。
+一覧は 2 つの表からなる。**確かめる事実**（何を読むか）と、**評価の問い**（読んだ事実から何を判断するか）である。1 回確かめた事実を、複数の評価軸（`review_policy.md` §2）の問いで使う。問いを足す・消すときは、どの評価軸の問いかと、使う事実を先に決める。報告書の検査（`bin/check_review_record.sh`）は、評価の問いの表から観点の ID を読むので、表を変えたら `.claude/skills/review-code` で `python3 -m unittest discover -s tests` を流す（CI でも PR と main への push のたびに走る）。
 
 ## 使い方
 
