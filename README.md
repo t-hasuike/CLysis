@@ -23,6 +23,7 @@ claude
 |------------|------|
 | `.claude/skills/` | 調査・レビュー・変更の手順（一覧は [.claude/skills/README.md](.claude/skills/README.md)）。`/legacy-usage` とそのテストは、Python の `boto3` を使う |
 | `.claude/agents/` | エージェント定義と、判断に使う資材（`reference/`） |
+| `requirements.in`・`requirements.txt` | Python のパッケージ（`flows/` の検査の PyYAML と、`/legacy-usage` の `boto3`）の版とハッシュ。入れ方と更新の手順は下の「Python のパッケージ」 |
 | `flows/` | スキルを流す順番の定義（[flows/README.md](flows/README.md)）。`/run-flow` が読む |
 | `knowledge/` | 知識の運用のきまり（[knowledge/README.md](knowledge/README.md)）。保存先を設定しないときの既定の置き場 |
 | `CLAUDE.md` | 作業のきまりと、状況別の入口 |
@@ -51,6 +52,20 @@ claude
 
 `CLYSIS_KNOWLEDGE_REPO` は CLysis のルートからの相対パスか絶対パス、`CLYSIS_KNOWLEDGE_DIR`・`CLYSIS_KNOWLEDGE_RULES` は保存先リポジトリのルートからのパス。外部の保存先は fetch 後の origin の既定ブランチを読む。`/context-inject` は保存先を検索する。ほかの CLysis の文書に書かれた `knowledge/<パス>` は、読むときに CLAUDE.md §9 に従って保存先で同じファイル名を探す。
 
+## Python のパッケージ
+
+`flows/` の検査と `/legacy-usage` を使うときだけ、仮想環境で次を実行する。版とハッシュが `requirements.txt` と合わなければ、導入は失敗する。
+
+```bash
+python3 -m pip install --require-hashes --only-binary :all: -r requirements.txt
+```
+
+勝手に新しい版が入らないように、自動では更新しない。更新するときは次で作り直し、PR を出す（公開から 7 日以上たった版だけを使う。`<日付>` は 7 日前の日付。`requirements.txt` は直接書き換えない）。
+
+```bash
+uv pip compile requirements.in --universal --python-version 3.12 --generate-hashes --upgrade --exclude-newer <日付> -o requirements.txt
+```
+
 ## 対応表（review_targets.yml）
 
 `/process-review` と `/review-code` は、変更が影響するリポジトリ（下流）と、先にリリースされている必要があるリポジトリ（上流）を、CLysis 直下の `review_targets.yml` で引く。`/legacy-difficulty` は、直す難しさで数える他リポジトリの相手を、同じ対応表の下流から引く。`/verification-items` は、段階ごとのブランチを、同じ対応表の `stages` から引く（無ければデプロイの workflow から推測する）。対象システムごとに値が違うので追跡しない。見本の `review_targets.example.yml` を写して書き換える。無いと `/process-review` は止まり、`/review-code` は他リポジトリを未確認として進み、`/legacy-difficulty` は他リポジトリを数に入れずに進む（出力にそう書く）。
@@ -69,4 +84,4 @@ claude
 
 ---
 
-> **Last Updated**: 2026-12-22
+> **Last Updated**: 2026-12-25

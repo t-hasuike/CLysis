@@ -207,7 +207,7 @@ def main(argv=None):
     try:
         import yaml
     except ImportError:
-        print("PyYAML が無い。python3 -m pip install pyyaml で入れる", file=sys.stderr)
+        print("PyYAML が無い。CLysis の直下で python3 -m pip install --require-hashes --only-binary :all: -r requirements.txt を実行して入れる", file=sys.stderr)
         return 2
     root = os.path.abspath(args.root or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
     files = args.files

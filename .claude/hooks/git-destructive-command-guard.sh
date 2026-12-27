@@ -7,8 +7,10 @@
 # 定義文で禁止するだけでは遵守が確率的なため、ハーネス側で決定的に拒否する。
 #
 # 入力: stdin に JSON。実行対象コマンド文字列は .tool_input.command。
-# 出力: stdout に hookSpecificOutput.permissionDecision（allow / deny）を含む JSON。
+# 出力: 拒否するときだけ、stdout に hookSpecificOutput.permissionDecision（deny）を含む JSON。
 #       deny 判定は終了コードではなく JSON で表現し、常に exit 0 で終える。
+#       拒否しないときは何も出さず、通常の権限の確認に任せる。allow を返すと確認が省かれ、
+#       pip install や npm install なども確認なしで実行されるため、返さない。
 #
 # 判定条件（誤検知対策）:
 #   1. シングルクオート・ダブルクオートで囲まれた部分文字列を除去してから判定する。
@@ -22,11 +24,6 @@
 
 set -euo pipefail
 
-emit_allow() {
-  jq -n --arg reason "${1:-ok}" \
-    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "allow", permissionDecisionReason: $reason}}'
-}
-
 emit_deny() {
   jq -n --arg reason "$1" \
     '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
@@ -36,7 +33,6 @@ EVENT_DATA=$(cat)
 CMD=$(printf '%s' "$EVENT_DATA" | jq -r '.tool_input.command // empty')
 
 if [ -z "$CMD" ]; then
-  emit_allow "skip: no command in tool_input"
   exit 0
 fi
 
@@ -67,5 +63,4 @@ for i in "${!PATTERNS[@]}"; do
   fi
 done
 
-emit_allow "skip: no denied git subcommand detected"
 exit 0
