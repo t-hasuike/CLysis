@@ -25,6 +25,7 @@ CLysis は対象システムの発掘調査に使うスキルとエージェン�
 | コードを調査する | `investigator` に委任（読み取り専用・根拠明示） |
 | 変更の影響範囲を知りたい | `investigator` に委任する（調査軸は `IMPACT_AXES.md` の 7 カテゴリ・リポジトリ直下）。実例・波及マップは `knowledge/system/04_change_impact/`（様式は `IMPACT_AXES.md` の「使い方」4） |
 | コードを直す（新機能・バグ修正・削除。CLysis のスキル・エージェント定義・CLAUDE.md・スクリプトも含む。knowledge/ の事実の記録は /doc-organize） | `/run-flow code-change`（工程は `flows/code-change.yaml`）。この流れを通さずに始めた作業（流れを使う前に方針を了承した Issue・すでにある PR の指摘対応）の続きは、`/develop-change`（方針のコメントと作業ブランチが無ければ `/init-branch` から）と `/publish-pr` で進める。すでにある PR の指摘への対応は、`/triage-findings`（指摘を取って振り分ける）→ `/develop-change`（コードを直す指摘があるとき）→ `/publish-pr --findings` の順に呼ぶ |
+| CLysis のファイルを直した後、壊していないかを確かめる | `bash .github/run_tests.sh`（テストと機械の検査の全部。終了コード 0 で合格。CI でも PR のたびに流れる。要るライブラリの入れ方は README の「Python のパッケージ」） |
 | アプリケーションコードの PR や、Issue・コメント・計画書の対応案が対象システムで効くかをレビューする | `code-reviewer` に委任する。メインセッションが自分でレビューしない（§8）。「問題はあるか」「矛盾はあるか」と聞かれたときも同じ |
 | 文書・計画書・報告書が文書として正しいか（引用・件数・置き場・決まり）をレビューする | `doc-reviewer` に委任する。同上 |
 | CLysis のスキル（`.claude/skills/**`）のレビューを指示された（実行者が手順を流したときの誤りを見る） | `/review-skill`（実行者は doc-reviewer）。文書として正しいかは上の行の doc-reviewer の監査で別に見る |

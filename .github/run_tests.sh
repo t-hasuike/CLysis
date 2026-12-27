@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every test directory in the repository and the flow definition check.
+# Runs every test directory in the repository, the flow definition check and the skill check.
 # A test directory is any tracked directory named "tests" that holds test_*.py.
 # Usage (from anywhere): bash .github/run_tests.sh
 # Needs the libraries in requirements.txt. Some tests also call jq.
@@ -39,6 +39,17 @@ if [ -f flows/bin/check_flows.py ]; then
   fi
 else
   echo "skipped: flows/bin/check_flows.py is not in this repository"
+fi
+
+# The skill check exits 1 on a hit and 2 when it cannot run. Both count as a failure here.
+SKILL_CHECK=.claude/skills/review-skill/bin/check_skill.py
+echo "=== $SKILL_CHECK"
+if [ -f "$SKILL_CHECK" ]; then
+  if ! "$PY" "$SKILL_CHECK" .claude/skills; then
+    failed="$failed $SKILL_CHECK"
+  fi
+else
+  echo "skipped: $SKILL_CHECK is not in this repository"
 fi
 
 echo "=== summary: $count test directories"

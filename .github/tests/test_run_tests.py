@@ -16,6 +16,7 @@ SCRIPT = pathlib.Path(
     or pathlib.Path(__file__).resolve().parents[1] / "run_tests.sh"
 )
 
+REPO = pathlib.Path(__file__).resolve().parents[2]
 GREEN_TEST = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(1, 1)\n"
 RED_TEST = "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(1, 2)\n"
 READS_STDIN = (
@@ -65,6 +66,21 @@ class RunTestsScriptTest(unittest.TestCase):
         self.assertIn("summary: 2 test directories", p.stdout, p.stdout + p.stderr)
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn("FAILED: b/tests", p.stderr)
+
+    def test_a_skill_check_hit_exits_one(self):
+        """The real check and rules, on a skill with a fetch that is not chained to the next line."""
+        check = ".claude/skills/review-skill/"
+        files = {"a/tests/test_ok.py": GREEN_TEST}
+        for rel in ("bin/check_skill.py", "reference/check_rules.json"):
+            files[check + rel] = (REPO / check / rel).read_text(encoding="utf-8")
+        good = "```bash\ngit fetch origin main &&\ngit log -1 origin/main\n```\n"
+        bad = good.replace(" &&", "")
+        p = self.run_in_repo({**files, ".claude/skills/x/SKILL.md": good})
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        p = self.run_in_repo({**files, ".claude/skills/x/SKILL.md": bad})
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("fetch-not-chained", p.stdout)
+        self.assertIn("FAILED: .claude/skills/review-skill/bin/check_skill.py", p.stderr)
 
 
 if __name__ == "__main__":
