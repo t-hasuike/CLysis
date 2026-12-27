@@ -116,10 +116,11 @@ uv pip compile requirements.in --universal --python-version 3.12 --generate-hash
 
 ## テスト
 
-PR と main への push のたびに、GitHub Actions（`.github/workflows/tests.yml`）が次の 2 つを流す。
+PR と main への push のたびに、GitHub Actions（`.github/workflows/tests.yml`）が次の 3 つを流す。
 
 - リポジトリのテスト: `tests` という名前のディレクトリにある、git が追跡している `test_*.py`。置き場は実行のたびに拾うので、テストを足すときはこの名前にする（違う名前のファイルと、`git add` していないファイルは拾われない）
 - 流れの定義の検査: `flows/bin/check_flows.py`
+- スキルの機械の検査: `.claude/skills/review-skill/bin/check_skill.py`（`.claude/skills/` の Markdown の全部に当てる。当たりが 1 件でもあれば落ちる。誤りでない書き方に当たったときは、書き方を変えるか、`.claude/skills/review-skill/reference/check_rules.json` のルールを直す）
 
 手元でも同じものを 1 行で流せる。要るライブラリは `requirements.txt`（入れ方は上の「Python のパッケージ」）。hook とプラグインのテストは `jq` も使う。
 
