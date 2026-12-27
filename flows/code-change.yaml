@@ -68,7 +68,9 @@ steps:
     rules:
       - when: PR の変更に文書もある
         next: review-doc
-      - when: PR の変更がアプリケーションコードだけ
+      - when: PR の変更がアプリケーションコードだけ。対象リポジトリが CLysis で、`.claude/skills/**` のスクリプトなどがある
+        next: review-skill
+      - when: PR の変更がアプリケーションコードだけ。上の行に当たらない
         next: findings
 
   - name: review-doc
@@ -85,7 +87,7 @@ steps:
         next: findings
 
   # 文書として正しいか（review-doc）とは別に、実行者が手順を流したときの誤りを見る（2026-12-27 オーナー決定。Issue #46）。
-  # review-doc と並べて流さないのは、2 つとも doc-reviewer が実行し、同じ PR のレビュー中の印（label question）を付けて外すため。
+  # review-doc と並べて流さないのは、エージェントの工程（review-doc）を parallel に入れられないため（flows/README.md）。
   - name: review-skill
     run:
       skill: review-skill
