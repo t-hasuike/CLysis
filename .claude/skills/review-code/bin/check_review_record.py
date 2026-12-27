@@ -6,7 +6,7 @@
 
 check_review_record.sh が、「# 検査記録」の部がある報告書に対して呼ぶ。
 スクリプトか、観点の一覧（reference/review_points.md）か、基準（reference/review_criteria.md）か、雛形を変えたら、
-スキルのディレクトリで `python3 -m unittest discover -s tests` を流す（CI では走らない）。
+スキルのディレクトリで `python3 -m unittest discover -s tests` を流す（CI でも PR と main への push のたびに走る）。
 違反は「NG[番号]: 内容」の形で出す。番号は、テストがどの検査を確かめたかを突き合わせるためのもの。
 確かめるのは、報告書の形と、欄どうしの整合である。当てた基準の選び方と、事実の正しさは確かめない。
 終了コード: 0 = 合格 / 1 = 違反あり / 2 = 使い方の誤り、または観点の一覧か報告書を読めない

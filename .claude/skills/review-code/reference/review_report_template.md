@@ -122,7 +122,7 @@
 
 観点の一覧（`review_points.md` の「## 評価の問い」の表）に、ID の形（英大文字 1 字と数字）から外れた行や、重複した ID があるときは、検査をせずに終了コード 2 で止まる。報告書か観点の一覧を UTF-8 として読めないときも、終了コード 2 で止まる（入口の `check_review_record.sh` が「# 検査記録」の行を読めないとき〈ファイルの全体が UTF-8 でない場合など〉は、「# 検査記録」の部が無い報告書として、終了コード 1 で止まる）。
 
-検査スクリプト・観点の一覧・基準（`review_criteria.md`）・この雛形を変えたら、`.claude/skills/review-code` で `python3 -m unittest discover -s tests` を流す。このテストは CI では走らない。
+検査スクリプト・観点の一覧・基準（`review_criteria.md`）・この雛形を変えたら、`.claude/skills/review-code` で `python3 -m unittest discover -s tests` を流す。このテストは CI でも PR と main への push のたびに走る。
 
 「# 検査記録」の部が無い報告書（以前の様式）は検査せず、終了コード 1 で止まる。検査し直すときは、この雛形で新しいファイルに書き直す（`SKILL.md` の「以前の様式の報告書は書き直さない」のとおり、元のファイルには手を入れない）。
 
